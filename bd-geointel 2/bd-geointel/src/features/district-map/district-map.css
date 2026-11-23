@@ -1,0 +1,47 @@
+.zilla-bottom-sheet {
+  transition: height 200ms ease;
+}
+
+.zilla-map-theme-light .zilla-map-panel {
+  background-color: #fff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.zilla-map-theme-light .zilla-map-panel .bg-slate-950,
+.zilla-map-theme-light .zilla-map-panel .bg-slate-900,
+.zilla-map-theme-light .zilla-map-panel .bg-slate-800 {
+  background-color: #fff;
+}
+
+.zilla-map-theme-light .zilla-map-panel .text-white,
+.zilla-map-theme-light .zilla-map-panel .text-slate-100,
+.zilla-map-theme-light .zilla-map-panel .text-slate-200,
+.zilla-map-theme-light .zilla-map-panel .text-slate-300 {
+  color: #0f172a;
+}
+
+.zilla-map-theme-light .zilla-map-panel .text-slate-400,
+.zilla-map-theme-light .zilla-map-panel .text-slate-500 {
+  color: #475569;
+}
+
+.zilla-map-theme-light .zilla-map-panel .border-slate-700,
+.zilla-map-theme-light .zilla-map-panel .border-slate-800 {
+  border-color: #cbd5e1;
+}
+
+.zilla-map-theme-light .zilla-map-panel :is(button, input, select, summary):focus-visible {
+  outline-color: #047857;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zilla-bottom-sheet {
+    transition: none;
+  }
+
+  .zilla-map-theme-light .leaflet-fade-anim .leaflet-tile,
+  .zilla-map-theme-dark .leaflet-fade-anim .leaflet-tile {
+    transition: none;
+  }
+}

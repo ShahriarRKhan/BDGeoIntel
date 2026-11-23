@@ -1,0 +1,66 @@
+[
+  {
+    "id": "drip-district-boundaries",
+    "name": "DRIP MapViewer district boundary data",
+    "tier": 1,
+    "license": "Not stated by the source; confirm reuse terms before redistribution.",
+    "base_url": "http://drip.plancomm.gov.bd/BasicMap/MapViewer",
+    "attribution": "District boundary data: DRIP MapViewer, General Economics Division, Bangladesh Planning Commission. Reuse terms are not stated."
+  },
+  {
+    "id": "bbs",
+    "name": "Bangladesh Bureau of Statistics",
+    "tier": 1,
+    "license": "Dataset-specific; verify the publication terms.",
+    "base_url": "https://bbs.gov.bd/",
+    "attribution": "Bangladesh Bureau of Statistics (BBS); cite the specific publication and edition."
+  },
+  {
+    "id": "hdx-ocha",
+    "name": "Humanitarian Data Exchange / OCHA",
+    "tier": 2,
+    "license": "Dataset-specific; verify the dataset license before use.",
+    "base_url": "https://data.humdata.org/",
+    "attribution": "Humanitarian Data Exchange (HDX); OCHA. Cite dataset-specific attribution and license."
+  },
+  {
+    "id": "geoboundaries",
+    "name": "geoBoundaries",
+    "tier": 2,
+    "license": "CC BY 4.0",
+    "base_url": "https://www.geoboundaries.org/",
+    "attribution": "geoBoundaries, licensed under CC BY 4.0."
+  },
+  {
+    "id": "wikidata",
+    "name": "Wikidata",
+    "tier": 2,
+    "license": "CC0 1.0",
+    "base_url": "https://www.wikidata.org/",
+    "attribution": "Wikidata, CC0 1.0."
+  },
+  {
+    "id": "openstreetmap",
+    "name": "OpenStreetMap",
+    "tier": 2,
+    "license": "ODbL 1.0",
+    "base_url": "https://www.openstreetmap.org/",
+    "attribution": "© OpenStreetMap contributors, ODbL 1.0."
+  },
+  {
+    "id": "banglapedia",
+    "name": "Banglapedia",
+    "tier": 3,
+    "license": "Copyright applies; verify terms and quote only facts with citations.",
+    "base_url": "https://en.banglapedia.org/",
+    "attribution": "Banglapedia; cite the relevant entry and access date."
+  },
+  {
+    "id": "wikipedia",
+    "name": "Wikipedia",
+    "tier": 4,
+    "license": "CC BY-SA 4.0 (content-specific terms may vary).",
+    "base_url": "https://en.wikipedia.org/",
+    "attribution": "Wikipedia contributors; CC BY-SA 4.0, cite the exact revision."
+  }
+]

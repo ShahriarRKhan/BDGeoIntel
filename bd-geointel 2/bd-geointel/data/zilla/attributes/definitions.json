@@ -1,0 +1,101 @@
+[
+  {
+    "key": "population_total",
+    "label": "Population",
+    "label_bn": "জনসংখ্যা",
+    "data_type": "integer",
+    "unit": "people",
+    "min": 0,
+    "group": "Demographics",
+    "description": "District population from a cited census or official statistical publication."
+  },
+  {
+    "key": "population_density",
+    "label": "Population density",
+    "label_bn": "জনসংখ্যার ঘনত্ব",
+    "data_type": "number",
+    "unit": "people/km²",
+    "min": 0,
+    "group": "Demographics",
+    "description": "Population per square kilometer; populate only from a verified district source."
+  },
+  {
+    "key": "area_km2",
+    "label": "Area",
+    "label_bn": "আয়তন",
+    "data_type": "number",
+    "unit": "km²",
+    "min": 0,
+    "group": "Geography",
+    "description": "Official district area. Geometry-derived estimates are not shown as verified attribute values."
+  },
+  {
+    "key": "literacy_rate",
+    "label": "Literacy rate",
+    "label_bn": "সাক্ষরতার হার",
+    "data_type": "number",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "group": "Education"
+  },
+  {
+    "key": "sex_ratio",
+    "label": "Sex ratio",
+    "label_bn": "লিঙ্গ অনুপাত",
+    "data_type": "number",
+    "unit": "males per 100 females",
+    "min": 0,
+    "group": "Demographics"
+  },
+  {
+    "key": "urban_population_share",
+    "label": "Urban population",
+    "label_bn": "শহুরে জনসংখ্যা",
+    "data_type": "number",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "group": "Demographics"
+  },
+  {
+    "key": "rural_population_share",
+    "label": "Rural population",
+    "label_bn": "গ্রামীণ জনসংখ্যা",
+    "data_type": "number",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "group": "Demographics"
+  },
+  {
+    "key": "forest_cover",
+    "label": "Forest cover",
+    "label_bn": "বনভূমির পরিমাণ",
+    "data_type": "number",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "group": "Environment"
+  },
+  {
+    "key": "urbanization_rate",
+    "label": "Urbanization rate",
+    "label_bn": "নগরায়নের হার",
+    "data_type": "number",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "group": "Demographics"
+  },
+  {
+    "key": "agriculture_gdp_share",
+    "label": "Agriculture GDP share",
+    "label_bn": "কৃষি জিডিপির অংশ",
+    "data_type": "number",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "group": "Economy"
+  }
+]

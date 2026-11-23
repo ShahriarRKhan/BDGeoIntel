@@ -1,0 +1,376 @@
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { MapPin, PanelRightClose, PanelRightOpen, Sparkles } from 'lucide-react';
+import AdminDashboard from './components/AdminDashboard';
+import AiChatPanel from './components/AiChatPanel';
+import ComparisonModal from './components/ComparisonModal';
+import DistrictMap from './components/DistrictMap';
+import DistrictProfile from './components/DistrictProfile';
+import MapView from './components/MapView';
+import Navbar from './components/Navbar';
+import PresentationPortal, { PrototypeLogin } from './components/PresentationPortal';
+import { DISTRICTS_DATA } from './data/districtsData';
+import { useGeolocationTracking } from './hooks/useGeolocationTracking';
+
+const GoogleMapView = lazy(() => import('./components/GoogleMapView'));
+const ZillaKnowledgeMap = lazy(() => import('./features/district-map/DistrictMap'));
+
+export default function App() {
+  const [sessionUser, setSessionUser] = useState(null);
+  const [districts, setDistricts] = useState(DISTRICTS_DATA);
+  const [selectedDistrict, setSelectedDistrict] = useState(null);
+  const [highlightedIds, setHighlightedIds] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const [selectedDivision, setSelectedDivision] = useState('All Divisions');
+  const [activeLayer, setActiveLayer] = useState('standard');
+  const [activeTab, setActiveTab] = useState('ai');
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [aiPromptToTrigger, setAiPromptToTrigger] = useState(null);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [activeView, setActiveView] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('zillaMap') || params.has('zilla')) return 'zilla-map';
+    return ['boundary', 'district', 'upazila'].some((key) => params.has(key))
+      ? 'district-map'
+      : 'presentation';
+  });
+  const promptRequestId = useRef(0);
+  const liveLocation = useGeolocationTracking();
+
+  useEffect(() => {
+    const handleZillaNavigation = () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('zillaMap') || params.has('zilla')) {
+        setActiveView('zilla-map');
+      } else {
+        setActiveView((view) => view === 'zilla-map' ? 'presentation' : view);
+      }
+    };
+    window.addEventListener('popstate', handleZillaNavigation);
+    return () => window.removeEventListener('popstate', handleZillaNavigation);
+  }, []);
+
+  useEffect(() => {
+    if (activeView === 'admin' && sessionUser && sessionUser.role !== 'admin') {
+      setActiveView('presentation');
+    }
+  }, [activeView, sessionUser]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => setDebouncedSearchQuery(searchQuery), 150);
+    return () => window.clearTimeout(timeoutId);
+  }, [searchQuery]);
+
+  const filteredDistricts = useMemo(() => {
+    const query = debouncedSearchQuery.normalize('NFC').toLowerCase().trim();
+
+    return districts.filter((district) => {
+      const matchDivision =
+        selectedDivision === 'All Divisions' || district.division === selectedDivision;
+      const searchableValues = [
+        district.name,
+        district.bnName,
+        district.id,
+        district.division,
+        ...(district.aliases || []),
+        ...(district.famousFor || []),
+        ...(district.touristSpots || []),
+        ...(district.majorRivers || []),
+        ...(district.agriculture || [])
+      ];
+      const matchSearch = !query || searchableValues.some((value) =>
+        value.normalize('NFC').toLowerCase().includes(query)
+      );
+      return matchDivision && matchSearch;
+    });
+  }, [districts, selectedDivision, debouncedSearchQuery]);
+
+  const handleSelectDistrict = (district) => {
+    setSelectedDistrict(district);
+    setActiveTab('profile');
+    if (!isSidebarOpen) setIsSidebarOpen(true);
+  };
+
+  const handleSelectDistrictByName = (nameOrId) => {
+    const normalizedName = nameOrId.normalize('NFC').toLowerCase();
+    const target = districts.find((district) =>
+      [district.id, district.name, district.bnName, ...(district.aliases || [])]
+        .some((value) => value.normalize('NFC').toLowerCase() === normalizedName)
+    );
+    if (target) handleSelectDistrict(target);
+  };
+
+  const handleAskAboutDistrict = (districtName) => {
+    setActiveTab('ai');
+    setAiPromptToTrigger({
+      id: ++promptRequestId.current,
+      text: `Tell me key geographic features, rivers, and attractions in ${districtName}`
+    });
+  };
+
+  const handlePromptConsumed = (requestId) => {
+    setAiPromptToTrigger((currentPrompt) =>
+      currentPrompt?.id === requestId ? null : currentPrompt
+    );
+  };
+
+  const handleReturnToDashboard = () => {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('boundary');
+    params.delete('district');
+    params.delete('upazila');
+    params.delete('zillaMap');
+    params.delete('zilla');
+    params.delete('metric');
+    params.delete('lang');
+    params.delete('compare');
+    const query = params.toString();
+    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+    setActiveView('presentation');
+  };
+
+  const handleOpenPortalPage = (page) => {
+    const viewByPage = {
+      overview: 'presentation',
+      explorer: 'dashboard',
+      boundaries: 'district-map',
+      zilla: 'zilla-map',
+      google: 'google-map'
+    };
+
+    setActiveView(viewByPage[page] || 'presentation');
+  };
+
+  const handleOpenAdmin = () => {
+    if (sessionUser?.role === 'admin') setActiveView('admin');
+  };
+
+  const handleSaveDistrict = (updatedDistrict) => {
+    setDistricts((previousDistricts) =>
+      previousDistricts.map((district) =>
+        district.id === updatedDistrict.id ? updatedDistrict : district
+      )
+    );
+    if (selectedDistrict?.id === updatedDistrict.id) setSelectedDistrict(updatedDistrict);
+  };
+
+  if (!sessionUser) {
+    return (
+      <PrototypeLogin
+        onLogin={setSessionUser}
+      />
+    );
+  }
+
+  if (activeView === 'admin' && sessionUser.role === 'admin') {
+    return (
+      <AdminDashboard
+        districts={districts}
+        onSaveDistrict={handleSaveDistrict}
+        isEditorOpen={isAdminOpen}
+        onOpenEditor={() => setIsAdminOpen(true)}
+        onCloseEditor={() => setIsAdminOpen(false)}
+        onBack={() => setActiveView('presentation')}
+      />
+    );
+  }
+
+  if (activeView === 'presentation') {
+    return (
+      <PresentationPortal
+        districts={districts}
+        presenterName={sessionUser.name}
+        userRole={sessionUser.role}
+        onOpenPage={handleOpenPortalPage}
+        onSelectDistrict={(district) => {
+          handleSelectDistrict(district);
+          setActiveView('dashboard');
+        }}
+        onSignOut={() => {
+          setActiveView('presentation');
+          setSessionUser(null);
+        }}
+      />
+    );
+  }
+
+  if (activeView === 'district-map') {
+    return (
+      <div className="relative h-screen w-screen">
+        <DistrictMap />
+        <button
+          type="button"
+          onClick={handleReturnToDashboard}
+          aria-label="Return to presentation overview"
+          title="Return to presentation overview"
+          className="absolute right-3 top-3 z-[1100] inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/95 px-3 py-2 text-xs font-semibold text-slate-100 shadow-lg hover:bg-slate-800 sm:right-5 sm:top-5"
+        >
+          <MapPin className="h-4 w-4 text-emerald-400" />
+          Back to overview
+        </button>
+      </div>
+    );
+  }
+
+  if (activeView === 'zilla-map') {
+    return (
+      <Suspense fallback={
+        <div role="status" className="grid h-dvh place-items-center bg-slate-950 text-sm text-slate-200">
+          Loading district intelligence map…
+        </div>
+      }>
+        <ZillaKnowledgeMap onBackToDashboard={handleReturnToDashboard} />
+      </Suspense>
+    );
+  }
+
+  if (activeView === 'google-map') {
+    return (
+      <Suspense fallback={
+        <div role="status" className="grid h-dvh place-items-center bg-slate-950 text-sm text-slate-200">
+          Loading Google map view…
+        </div>
+      }>
+        <GoogleMapView onBack={() => setActiveView('presentation')} />
+      </Suspense>
+    );
+  }
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 font-sans text-slate-100">
+      <Navbar
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        selectedDivision={selectedDivision}
+        setSelectedDivision={setSelectedDivision}
+        onOpenCompare={() => setIsCompareOpen(true)}
+        onOpenPresentation={() => setActiveView('presentation')}
+        activeLayer={activeLayer}
+        setActiveLayer={setActiveLayer}
+        onOpenAdmin={sessionUser.role === 'admin' ? handleOpenAdmin : undefined}
+        onOpenDistrictMap={() => setActiveView('district-map')}
+        onOpenZillaMap={() => {
+          const params = new URLSearchParams(window.location.search);
+          params.set('zillaMap', '1');
+          params.set('lang', params.get('lang') || 'en');
+          const query = params.toString();
+          window.history.pushState({ zillaMap: true }, '', `${window.location.pathname}?${query}${window.location.hash}`);
+          setActiveView('zilla-map');
+        }}
+        onOpenGoogleMap={() => setActiveView('google-map')}
+      />
+
+      <div className="relative flex flex-1 overflow-hidden">
+        <div className="relative h-full flex-1">
+          <MapView
+            districts={filteredDistricts}
+            selectedDistrict={selectedDistrict}
+            onSelectDistrict={handleSelectDistrict}
+            highlightedIds={highlightedIds}
+            activeLayer={activeLayer}
+            currentLocation={liveLocation.position}
+            locationStatus={liveLocation.status}
+            isLocationTracking={liveLocation.isTracking}
+            locationError={liveLocation.error}
+            isGeolocationSupported={liveLocation.isSupported}
+            onStartLocationTracking={liveLocation.startTracking}
+            onStopLocationTracking={liveLocation.stopTracking}
+          />
+
+          {filteredDistricts.length === 0 && (
+            <div
+              role="status"
+              className="absolute left-4 top-20 z-20 max-w-xs rounded-lg border border-amber-500/40 bg-slate-900/95 px-3 py-2 text-xs text-amber-100 shadow-lg"
+            >
+              No districts match the current search and division filters.
+            </div>
+          )}
+
+          {selectedDistrict && !filteredDistricts.some(({ id }) => id === selectedDistrict.id) && (
+            <div
+              role="status"
+              className="absolute left-4 top-20 z-20 max-w-xs rounded-lg border border-amber-500/40 bg-slate-900/95 px-3 py-2 text-xs text-amber-200 shadow-lg"
+            >
+              {selectedDistrict.name} remains selected but is hidden by the current filters.
+            </div>
+          )}
+
+          <div className="absolute right-4 top-4 z-20">
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen((isOpen) => !isOpen)}
+              className="rounded-xl border border-slate-700 bg-slate-900/95 p-2 text-slate-300 shadow-xl transition hover:bg-slate-800 hover:text-white"
+              aria-label={isSidebarOpen ? 'Collapse intelligence panel' : 'Expand intelligence panel'}
+              title={isSidebarOpen ? 'Collapse Intelligence Panel' : 'Expand Intelligence Panel'}
+            >
+              {isSidebarOpen
+                ? <PanelRightClose className="h-4 w-4" />
+                : <PanelRightOpen className="h-4 w-4 text-emerald-400" />}
+            </button>
+          </div>
+        </div>
+
+        <aside
+          className={`${isSidebarOpen ? 'flex' : 'hidden'} absolute bottom-0 left-0 right-0 z-20 h-[58dvh] max-h-[75dvh] flex-col rounded-t-xl border-t border-slate-800 bg-slate-900 shadow-2xl transition-all duration-300 md:relative md:bottom-auto md:left-auto md:right-auto md:h-full md:max-h-none md:w-[420px] md:rounded-none md:border-l md:border-t-0 lg:w-[460px]`}
+        >
+          <div className="flex items-center gap-1.5 border-b border-slate-800 bg-slate-950/60 p-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveTab('ai')}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-xs font-semibold transition ${
+                activeTab === 'ai'
+                  ? 'border border-indigo-500/30 bg-indigo-600/20 text-indigo-300'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+              <span>Geo-Copilot Prototype</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!selectedDistrict && districts.length > 0) setSelectedDistrict(districts[0]);
+                setActiveTab('profile');
+              }}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-xs font-semibold transition ${
+                activeTab === 'profile'
+                  ? 'border border-emerald-500/30 bg-emerald-500/20 text-emerald-300'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
+              }`}
+            >
+              <MapPin className="h-3.5 w-3.5 text-emerald-400" />
+              <span>District Profile</span>
+            </button>
+          </div>
+
+          <div className="min-h-0 flex-1">
+            {activeTab === 'ai' ? (
+              <AiChatPanel
+                onHighlightDistricts={setHighlightedIds}
+                onSelectDistrictByName={handleSelectDistrictByName}
+                initialPrompt={aiPromptToTrigger}
+                onPromptConsumed={handlePromptConsumed}
+              />
+            ) : (
+              <DistrictProfile
+                district={selectedDistrict}
+                onClose={() => setSelectedDistrict(null)}
+                onCompare={() => setIsCompareOpen(true)}
+                onAskAboutDistrict={handleAskAboutDistrict}
+              />
+            )}
+          </div>
+        </aside>
+      </div>
+
+      <ComparisonModal
+        isOpen={isCompareOpen}
+        onClose={() => setIsCompareOpen(false)}
+        allDistricts={districts}
+        initialDistrict={selectedDistrict}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,770 @@
+[
+  {
+    "bbs_code": "1004",
+    "division": "Barishal",
+    "name_en": "Barguna",
+    "name_bn": "বরগুনা",
+    "centroid": {
+      "lat": 22.1409,
+      "lng": 90.1212
+    },
+    "area_km2": 1358.6,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "1006",
+    "division": "Barishal",
+    "name_en": "Barishal",
+    "name_bn": "বরিশাল",
+    "centroid": {
+      "lat": 22.8177,
+      "lng": 90.3472
+    },
+    "area_km2": 2313.41,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "1009",
+    "division": "Barishal",
+    "name_en": "Bhola",
+    "name_bn": "ভোলা",
+    "centroid": {
+      "lat": 22.3458,
+      "lng": 90.7307
+    },
+    "area_km2": 1867.03,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "1042",
+    "division": "Barishal",
+    "name_en": "Jhalokati",
+    "name_bn": "ঝালকাঠি",
+    "centroid": {
+      "lat": 22.5727,
+      "lng": 90.1841
+    },
+    "area_km2": 745.8,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "1078",
+    "division": "Barishal",
+    "name_en": "Patuakhali",
+    "name_bn": "পটুয়াখালী",
+    "centroid": {
+      "lat": 22.1863,
+      "lng": 90.3973
+    },
+    "area_km2": 2605.9,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "1079",
+    "division": "Barishal",
+    "name_en": "Pirojpur",
+    "name_bn": "পিরোজপুর",
+    "centroid": {
+      "lat": 22.5329,
+      "lng": 89.9924
+    },
+    "area_km2": 1274,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2003",
+    "division": "Chattogram",
+    "name_en": "Bandarban",
+    "name_bn": "বান্দরবান",
+    "centroid": {
+      "lat": 21.8042,
+      "lng": 92.3649
+    },
+    "area_km2": 4595.75,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2012",
+    "division": "Chattogram",
+    "name_en": "Brahmanbaria",
+    "name_bn": "ব্রাহ্মণবাড়িয়া",
+    "centroid": {
+      "lat": 23.9535,
+      "lng": 91.0834
+    },
+    "area_km2": 1931.5,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2013",
+    "division": "Chattogram",
+    "name_en": "Chandpur",
+    "name_bn": "চাঁদপুর",
+    "centroid": {
+      "lat": 23.2721,
+      "lng": 90.7648
+    },
+    "area_km2": 1533.34,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2015",
+    "division": "Chattogram",
+    "name_en": "Chattogram",
+    "name_bn": "চট্টগ্রাম",
+    "centroid": {
+      "lat": 22.4401,
+      "lng": 91.8434
+    },
+    "area_km2": 4433.16,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2019",
+    "division": "Chattogram",
+    "name_en": "Cumilla",
+    "name_bn": "কুমিল্লা",
+    "centroid": {
+      "lat": 23.4372,
+      "lng": 91.0328
+    },
+    "area_km2": 3102.08,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2022",
+    "division": "Chattogram",
+    "name_en": "Cox's Bazar",
+    "name_bn": "কক্সবাজার",
+    "centroid": {
+      "lat": 21.4836,
+      "lng": 92.0619
+    },
+    "area_km2": 2210.16,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2030",
+    "division": "Chattogram",
+    "name_en": "Feni",
+    "name_bn": "ফেনী",
+    "centroid": {
+      "lat": 22.9991,
+      "lng": 91.4116
+    },
+    "area_km2": 906.66,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2046",
+    "division": "Chattogram",
+    "name_en": "Khagrachhari",
+    "name_bn": "খাগড়াছড়ি",
+    "centroid": {
+      "lat": 23.1719,
+      "lng": 91.9565
+    },
+    "area_km2": 2985.04,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2051",
+    "division": "Chattogram",
+    "name_en": "Lakshmipur",
+    "name_bn": "লক্ষ্মীপুর",
+    "centroid": {
+      "lat": 22.8835,
+      "lng": 90.8556
+    },
+    "area_km2": 1243.05,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2075",
+    "division": "Chattogram",
+    "name_en": "Noakhali",
+    "name_bn": "নোয়াখালী",
+    "centroid": {
+      "lat": 22.6882,
+      "lng": 91.1327
+    },
+    "area_km2": 2847.12,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "2084",
+    "division": "Chattogram",
+    "name_en": "Rangamati",
+    "name_bn": "রাঙামাটি",
+    "centroid": {
+      "lat": 22.8242,
+      "lng": 92.2813
+    },
+    "area_km2": 5665.44,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3026",
+    "division": "Dhaka",
+    "name_en": "Dhaka",
+    "name_bn": "ঢাকা",
+    "centroid": {
+      "lat": 23.7883,
+      "lng": 90.2501
+    },
+    "area_km2": 1475.96,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3029",
+    "division": "Dhaka",
+    "name_en": "Faridpur",
+    "name_bn": "ফরিদপুর",
+    "centroid": {
+      "lat": 23.4774,
+      "lng": 89.8355
+    },
+    "area_km2": 2034.21,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3033",
+    "division": "Dhaka",
+    "name_en": "Gazipur",
+    "name_bn": "গাজীপুর",
+    "centroid": {
+      "lat": 24.0984,
+      "lng": 90.4461
+    },
+    "area_km2": 1821.82,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3035",
+    "division": "Dhaka",
+    "name_en": "Gopalganj",
+    "name_bn": "গোপালগঞ্জ",
+    "centroid": {
+      "lat": 23.1055,
+      "lng": 89.8995
+    },
+    "area_km2": 1485.24,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3048",
+    "division": "Dhaka",
+    "name_en": "Kishoreganj",
+    "name_bn": "কিশোরগঞ্জ",
+    "centroid": {
+      "lat": 24.3782,
+      "lng": 90.9434
+    },
+    "area_km2": 2572.4,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3054",
+    "division": "Dhaka",
+    "name_en": "Madaripur",
+    "name_bn": "মাদারীপুর",
+    "centroid": {
+      "lat": 23.2263,
+      "lng": 90.164
+    },
+    "area_km2": 1134.88,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3056",
+    "division": "Dhaka",
+    "name_en": "Manikganj",
+    "name_bn": "মানিকগঞ্জ",
+    "centroid": {
+      "lat": 23.8407,
+      "lng": 89.9502
+    },
+    "area_km2": 1396.77,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3059",
+    "division": "Dhaka",
+    "name_en": "Munshiganj",
+    "name_bn": "মুন্সিগঞ্জ",
+    "centroid": {
+      "lat": 23.5254,
+      "lng": 90.4152
+    },
+    "area_km2": 938.24,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3067",
+    "division": "Dhaka",
+    "name_en": "Narayanganj",
+    "name_bn": "নারায়ণগঞ্জ",
+    "centroid": {
+      "lat": 23.7236,
+      "lng": 90.5788
+    },
+    "area_km2": 709.63,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3068",
+    "division": "Dhaka",
+    "name_en": "Narsingdi",
+    "name_bn": "নরসিংদী",
+    "centroid": {
+      "lat": 24.0031,
+      "lng": 90.774
+    },
+    "area_km2": 1165.36,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3082",
+    "division": "Dhaka",
+    "name_en": "Rajbari",
+    "name_bn": "রাজবাড়ী",
+    "centroid": {
+      "lat": 23.7296,
+      "lng": 89.5608
+    },
+    "area_km2": 1142.95,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3086",
+    "division": "Dhaka",
+    "name_en": "Shariatpur",
+    "name_bn": "শরীয়তপুর",
+    "centroid": {
+      "lat": 23.2467,
+      "lng": 90.4096
+    },
+    "area_km2": 1143.99,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "3093",
+    "division": "Dhaka",
+    "name_en": "Tangail",
+    "name_bn": "টাঙ্গাইল",
+    "centroid": {
+      "lat": 24.3587,
+      "lng": 90.0002
+    },
+    "area_km2": 3385.91,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4001",
+    "division": "Khulna",
+    "name_en": "Bagerhat",
+    "name_bn": "বাগেরহাট",
+    "centroid": {
+      "lat": 22.3628,
+      "lng": 89.7381
+    },
+    "area_km2": 3709.99,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4018",
+    "division": "Khulna",
+    "name_en": "Chuadanga",
+    "name_bn": "চুয়াডাঙ্গা",
+    "centroid": {
+      "lat": 23.6096,
+      "lng": 88.8481
+    },
+    "area_km2": 1158.14,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4041",
+    "division": "Khulna",
+    "name_en": "Jashore",
+    "name_bn": "যশোর",
+    "centroid": {
+      "lat": 23.0903,
+      "lng": 89.1742
+    },
+    "area_km2": 2579.57,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4044",
+    "division": "Khulna",
+    "name_en": "Jhenaidah",
+    "name_bn": "ঝিনাইদহ",
+    "centroid": {
+      "lat": 23.4886,
+      "lng": 89.086
+    },
+    "area_km2": 1971.62,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4047",
+    "division": "Khulna",
+    "name_en": "Khulna",
+    "name_bn": "খুলনা",
+    "centroid": {
+      "lat": 22.4727,
+      "lng": 89.4479
+    },
+    "area_km2": 3656.52,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4050",
+    "division": "Khulna",
+    "name_en": "Kushtia",
+    "name_bn": "কুষ্টিয়া",
+    "centroid": {
+      "lat": 23.9257,
+      "lng": 89.0191
+    },
+    "area_km2": 1644.28,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4055",
+    "division": "Khulna",
+    "name_en": "Magura",
+    "name_bn": "মাগুরা",
+    "centroid": {
+      "lat": 23.4441,
+      "lng": 89.4326
+    },
+    "area_km2": 1046.45,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4057",
+    "division": "Khulna",
+    "name_en": "Meherpur",
+    "name_bn": "মেহেরপুর",
+    "centroid": {
+      "lat": 23.7936,
+      "lng": 88.7068
+    },
+    "area_km2": 720.91,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4065",
+    "division": "Khulna",
+    "name_en": "Narail",
+    "name_bn": "নড়াইল",
+    "centroid": {
+      "lat": 23.1308,
+      "lng": 89.5789
+    },
+    "area_km2": 992.01,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4087",
+    "division": "Khulna",
+    "name_en": "Satkhira",
+    "name_bn": "সাতক্ষীরা",
+    "centroid": {
+      "lat": 22.3842,
+      "lng": 89.1363
+    },
+    "area_km2": 3404.92,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4539",
+    "division": "Mymensingh",
+    "name_en": "Jamalpur",
+    "name_bn": "জামালপুর",
+    "centroid": {
+      "lat": 24.9782,
+      "lng": 89.8478
+    },
+    "area_km2": 2061.66,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4561",
+    "division": "Mymensingh",
+    "name_en": "Mymensingh",
+    "name_bn": "ময়মনসিংহ",
+    "centroid": {
+      "lat": 24.6996,
+      "lng": 90.4295
+    },
+    "area_km2": 4346.29,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4572",
+    "division": "Mymensingh",
+    "name_en": "Netrokona",
+    "name_bn": "নেত্রকোণা",
+    "centroid": {
+      "lat": 24.8708,
+      "lng": 90.8454
+    },
+    "area_km2": 2804.7,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "4589",
+    "division": "Mymensingh",
+    "name_en": "Sherpur",
+    "name_bn": "শেরপুর",
+    "centroid": {
+      "lat": 25.0834,
+      "lng": 90.0763
+    },
+    "area_km2": 1314.88,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5010",
+    "division": "Rajshahi",
+    "name_en": "Bogura",
+    "name_bn": "বগুড়া",
+    "centroid": {
+      "lat": 24.8244,
+      "lng": 89.3806
+    },
+    "area_km2": 2939.09,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5038",
+    "division": "Rajshahi",
+    "name_en": "Joypurhat",
+    "name_bn": "জয়পুরহাট",
+    "centroid": {
+      "lat": 25.0932,
+      "lng": 89.0838
+    },
+    "area_km2": 968.36,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5064",
+    "division": "Rajshahi",
+    "name_en": "Naogaon",
+    "name_bn": "নওগাঁ",
+    "centroid": {
+      "lat": 24.9002,
+      "lng": 88.7516
+    },
+    "area_km2": 3444.37,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5069",
+    "division": "Rajshahi",
+    "name_en": "Natore",
+    "name_bn": "নাটোর",
+    "centroid": {
+      "lat": 24.3804,
+      "lng": 89.087
+    },
+    "area_km2": 1909.22,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5070",
+    "division": "Rajshahi",
+    "name_en": "Chapai Nawabganj",
+    "name_bn": "চাঁপাইনবাবগঞ্জ",
+    "centroid": {
+      "lat": 24.7156,
+      "lng": 88.264
+    },
+    "area_km2": 1693.33,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5076",
+    "division": "Rajshahi",
+    "name_en": "Pabna",
+    "name_bn": "পাবনা",
+    "centroid": {
+      "lat": 24.0543,
+      "lng": 89.3849
+    },
+    "area_km2": 2383.56,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5081",
+    "division": "Rajshahi",
+    "name_en": "Rajshahi",
+    "name_bn": "রাজশাহী",
+    "centroid": {
+      "lat": 24.4684,
+      "lng": 88.6507
+    },
+    "area_km2": 2429.07,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5088",
+    "division": "Rajshahi",
+    "name_en": "Sirajganj",
+    "name_bn": "সিরাজগঞ্জ",
+    "centroid": {
+      "lat": 24.3917,
+      "lng": 89.6013
+    },
+    "area_km2": 2517.28,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5527",
+    "division": "Rangpur",
+    "name_en": "Dinajpur",
+    "name_bn": "দিনাজপুর",
+    "centroid": {
+      "lat": 25.6306,
+      "lng": 88.7863
+    },
+    "area_km2": 3468.76,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5532",
+    "division": "Rangpur",
+    "name_en": "Gaibandha",
+    "name_bn": "গাইবান্ধা",
+    "centroid": {
+      "lat": 25.2985,
+      "lng": 89.5052
+    },
+    "area_km2": 2154.83,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5549",
+    "division": "Rangpur",
+    "name_en": "Kurigram",
+    "name_bn": "কুড়িগ্রাম",
+    "centroid": {
+      "lat": 25.7902,
+      "lng": 89.6952
+    },
+    "area_km2": 2272.33,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5552",
+    "division": "Rangpur",
+    "name_en": "Lalmonirhat",
+    "name_bn": "লালমনিরহাট",
+    "centroid": {
+      "lat": 26.0629,
+      "lng": 89.2366
+    },
+    "area_km2": 1242.54,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5573",
+    "division": "Rangpur",
+    "name_en": "Nilphamari",
+    "name_bn": "নীলফামারী",
+    "centroid": {
+      "lat": 26.026,
+      "lng": 88.93
+    },
+    "area_km2": 1598.53,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5577",
+    "division": "Rangpur",
+    "name_en": "Panchagarh",
+    "name_bn": "পঞ্চগড়",
+    "centroid": {
+      "lat": 26.2855,
+      "lng": 88.5784
+    },
+    "area_km2": 1403.94,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5585",
+    "division": "Rangpur",
+    "name_en": "Rangpur",
+    "name_bn": "রংপুর",
+    "centroid": {
+      "lat": 25.6514,
+      "lng": 89.2367
+    },
+    "area_km2": 2364.56,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "5594",
+    "division": "Rangpur",
+    "name_en": "Thakurgaon",
+    "name_bn": "ঠাকুরগাঁও",
+    "centroid": {
+      "lat": 25.9901,
+      "lng": 88.3446
+    },
+    "area_km2": 1807.8,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "6036",
+    "division": "Sylhet",
+    "name_en": "Habiganj",
+    "name_bn": "হবিগঞ্জ",
+    "centroid": {
+      "lat": 24.3691,
+      "lng": 91.4317
+    },
+    "area_km2": 2612.87,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "6058",
+    "division": "Sylhet",
+    "name_en": "Moulvibazar",
+    "name_bn": "মৌলভীবাজার",
+    "centroid": {
+      "lat": 24.4811,
+      "lng": 91.9165
+    },
+    "area_km2": 2679.61,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "6090",
+    "division": "Sylhet",
+    "name_en": "Sunamganj",
+    "name_bn": "সুনামগঞ্জ",
+    "centroid": {
+      "lat": 24.9399,
+      "lng": 91.3456
+    },
+    "area_km2": 3674.08,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  },
+  {
+    "bbs_code": "6091",
+    "division": "Sylhet",
+    "name_en": "Sylhet",
+    "name_bn": "সিলেট",
+    "centroid": {
+      "lat": 24.9195,
+      "lng": 91.9875
+    },
+    "area_km2": 3430.05,
+    "area_method": "Approximate spherical area calculated from the bundled boundary geometry; not an official area statistic."
+  }
+]

@@ -1,0 +1,310 @@
+[
+  {
+    "alias": "Bagerhat",
+    "bbs_code": "4001"
+  },
+  {
+    "alias": "Bandarban",
+    "bbs_code": "2003"
+  },
+  {
+    "alias": "Barguna",
+    "bbs_code": "1004"
+  },
+  {
+    "alias": "Barisal",
+    "bbs_code": "1006"
+  },
+  {
+    "alias": "Barishal",
+    "bbs_code": "1006"
+  },
+  {
+    "alias": "Bhola",
+    "bbs_code": "1009"
+  },
+  {
+    "alias": "Bogra",
+    "bbs_code": "5010"
+  },
+  {
+    "alias": "Bogura",
+    "bbs_code": "5010"
+  },
+  {
+    "alias": "Brahamanbaria",
+    "bbs_code": "2012"
+  },
+  {
+    "alias": "Brahmanbaria",
+    "bbs_code": "2012"
+  },
+  {
+    "alias": "Ch. Nawabganj",
+    "bbs_code": "5070"
+  },
+  {
+    "alias": "Chandpur",
+    "bbs_code": "2013"
+  },
+  {
+    "alias": "Chapai Nawabganj",
+    "bbs_code": "5070"
+  },
+  {
+    "alias": "Chattogram",
+    "bbs_code": "2015"
+  },
+  {
+    "alias": "Chittagong",
+    "bbs_code": "2015"
+  },
+  {
+    "alias": "Chuadanga",
+    "bbs_code": "4018"
+  },
+  {
+    "alias": "Comilla",
+    "bbs_code": "2019"
+  },
+  {
+    "alias": "Cox Bazar",
+    "bbs_code": "2022"
+  },
+  {
+    "alias": "Cox's Bazar",
+    "bbs_code": "2022"
+  },
+  {
+    "alias": "Cox'S Bazar",
+    "bbs_code": "2022"
+  },
+  {
+    "alias": "Coxsbazar",
+    "bbs_code": "2022"
+  },
+  {
+    "alias": "Cumilla",
+    "bbs_code": "2019"
+  },
+  {
+    "alias": "Dhaka",
+    "bbs_code": "3026"
+  },
+  {
+    "alias": "Dinajpur",
+    "bbs_code": "5527"
+  },
+  {
+    "alias": "Faridpur",
+    "bbs_code": "3029"
+  },
+  {
+    "alias": "Feni",
+    "bbs_code": "2030"
+  },
+  {
+    "alias": "Gaibandha",
+    "bbs_code": "5532"
+  },
+  {
+    "alias": "Gazipur",
+    "bbs_code": "3033"
+  },
+  {
+    "alias": "Gopalganj",
+    "bbs_code": "3035"
+  },
+  {
+    "alias": "Habiganj",
+    "bbs_code": "6036"
+  },
+  {
+    "alias": "Jamalpur",
+    "bbs_code": "4539"
+  },
+  {
+    "alias": "Jashore",
+    "bbs_code": "4041"
+  },
+  {
+    "alias": "Jessore",
+    "bbs_code": "4041"
+  },
+  {
+    "alias": "Jhalokati",
+    "bbs_code": "1042"
+  },
+  {
+    "alias": "Jhenaidah",
+    "bbs_code": "4044"
+  },
+  {
+    "alias": "Joypurhat",
+    "bbs_code": "5038"
+  },
+  {
+    "alias": "Khagrachhari",
+    "bbs_code": "2046"
+  },
+  {
+    "alias": "Khulna",
+    "bbs_code": "4047"
+  },
+  {
+    "alias": "Kishoreganj",
+    "bbs_code": "3048"
+  },
+  {
+    "alias": "Kurigram",
+    "bbs_code": "5549"
+  },
+  {
+    "alias": "Kushtia",
+    "bbs_code": "4050"
+  },
+  {
+    "alias": "Lakshmipur",
+    "bbs_code": "2051"
+  },
+  {
+    "alias": "Lalmonirhat",
+    "bbs_code": "5552"
+  },
+  {
+    "alias": "Madaripur",
+    "bbs_code": "3054"
+  },
+  {
+    "alias": "Magura",
+    "bbs_code": "4055"
+  },
+  {
+    "alias": "Manikganj",
+    "bbs_code": "3056"
+  },
+  {
+    "alias": "Maulvibazar",
+    "bbs_code": "6058"
+  },
+  {
+    "alias": "Meherpur",
+    "bbs_code": "4057"
+  },
+  {
+    "alias": "Moulvibazar",
+    "bbs_code": "6058"
+  },
+  {
+    "alias": "Munshiganj",
+    "bbs_code": "3059"
+  },
+  {
+    "alias": "Mymensingh",
+    "bbs_code": "4561"
+  },
+  {
+    "alias": "Naogaon",
+    "bbs_code": "5064"
+  },
+  {
+    "alias": "Narail",
+    "bbs_code": "4065"
+  },
+  {
+    "alias": "Narayanganj",
+    "bbs_code": "3067"
+  },
+  {
+    "alias": "Narsingdi",
+    "bbs_code": "3068"
+  },
+  {
+    "alias": "Natore",
+    "bbs_code": "5069"
+  },
+  {
+    "alias": "Nawabganj",
+    "bbs_code": "5070"
+  },
+  {
+    "alias": "Netrakona",
+    "bbs_code": "4572"
+  },
+  {
+    "alias": "Netrokona",
+    "bbs_code": "4572"
+  },
+  {
+    "alias": "Nilphamari",
+    "bbs_code": "5573"
+  },
+  {
+    "alias": "Noakhali",
+    "bbs_code": "2075"
+  },
+  {
+    "alias": "Pabna",
+    "bbs_code": "5076"
+  },
+  {
+    "alias": "Panchagarh",
+    "bbs_code": "5577"
+  },
+  {
+    "alias": "Patuakhali",
+    "bbs_code": "1078"
+  },
+  {
+    "alias": "Pirojpur",
+    "bbs_code": "1079"
+  },
+  {
+    "alias": "Rajbari",
+    "bbs_code": "3082"
+  },
+  {
+    "alias": "Rajshahi",
+    "bbs_code": "5081"
+  },
+  {
+    "alias": "Rangamati",
+    "bbs_code": "2084"
+  },
+  {
+    "alias": "Rangpur",
+    "bbs_code": "5585"
+  },
+  {
+    "alias": "Satkhira",
+    "bbs_code": "4087"
+  },
+  {
+    "alias": "Shariatpur",
+    "bbs_code": "3086"
+  },
+  {
+    "alias": "Sherpur",
+    "bbs_code": "4589"
+  },
+  {
+    "alias": "Sirajganj",
+    "bbs_code": "5088"
+  },
+  {
+    "alias": "Sunamganj",
+    "bbs_code": "6090"
+  },
+  {
+    "alias": "Sylhet",
+    "bbs_code": "6091"
+  },
+  {
+    "alias": "Tangail",
+    "bbs_code": "3093"
+  },
+  {
+    "alias": "Thakurgaon",
+    "bbs_code": "5594"
+  }
+]

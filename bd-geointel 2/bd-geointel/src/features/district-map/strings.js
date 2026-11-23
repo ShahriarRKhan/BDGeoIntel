@@ -1,0 +1,62 @@
+const STRINGS = {
+  en: {
+    title: 'Zilla intelligence',
+    subtitle: '64 districts · file-based verified records',
+    search: 'Search district',
+    searchPlaceholder: 'English, বাংলা, alias or BBS code',
+    metric: 'Map metric',
+    legend: 'Legend',
+    division: 'Division filters',
+    all: 'All',
+    range: 'Metric range filter',
+    minimum: 'Minimum',
+    maximum: 'Maximum',
+    noRange: 'Range filtering is unavailable without verified values.',
+    compare: 'Compare districts',
+    compareSelected: 'Compare selected districts',
+    selectedCount: 'selected',
+    find: 'Find my district',
+    reset: 'Reset',
+    language: 'Language',
+    noMatch: 'No district matches this search.',
+    noExact: 'No exact match. Did you mean',
+    noData: 'No verified data',
+    overview: 'Overview',
+    statistics: 'Statistics',
+    history: 'History & Events',
+    sources: 'Sources',
+    noVerifiedFact: 'Data not available'
+  },
+  bn: {
+    title: 'জেলা তথ্য মানচিত্র',
+    subtitle: '৬৪ জেলা · যাচাইকৃত ফাইলভিত্তিক তথ্য',
+    search: 'জেলা খুঁজুন',
+    searchPlaceholder: 'English, বাংলা, বিকল্প নাম বা BBS কোড',
+    metric: 'মানচিত্রের সূচক',
+    legend: 'চিহ্নের ব্যাখ্যা',
+    division: 'বিভাগ ফিল্টার',
+    all: 'সব',
+    range: 'সূচকের পরিসর',
+    minimum: 'সর্বনিম্ন',
+    maximum: 'সর্বোচ্চ',
+    noRange: 'যাচাইকৃত মান না থাকায় পরিসর ফিল্টার নেই।',
+    compare: 'জেলা তুলনা',
+    compareSelected: 'নির্বাচিত জেলা তুলনা',
+    selectedCount: 'নির্বাচিত',
+    find: 'আমার জেলা খুঁজুন',
+    reset: 'রিসেট',
+    language: 'ভাষা',
+    noMatch: 'এই অনুসন্ধানে কোনো জেলা পাওয়া যায়নি।',
+    noExact: 'সঠিক মিল নেই। আপনি কি বোঝাতে চেয়েছেন',
+    noData: 'যাচাইকৃত তথ্য নেই',
+    overview: 'সারসংক্ষেপ',
+    statistics: 'পরিসংখ্যান',
+    history: 'ইতিহাস ও ঘটনা',
+    sources: 'উৎস',
+    noVerifiedFact: 'তথ্য পাওয়া যায়নি'
+  }
+};
+
+export function getDistrictMapString(language, key) {
+  return STRINGS[language === 'bn' ? 'bn' : 'en'][key] || STRINGS.en[key] || key;
+}
