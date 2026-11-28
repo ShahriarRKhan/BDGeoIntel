@@ -144,7 +144,7 @@ class DistrictClaimCreate(BaseModel):
     value: Any
     period_year: int = Field(ge=1900, le=2100)
     source_title: str | None = Field(default=None, max_length=512)
-    source_url: str | None = Field(default=None, max_length=2048)
+    source_url: AnyHttpUrl | None = None
     source_id: UUID | None = None
     unit_id: UUID | None = None
     confidence: Decimal | None = Field(default=None, ge=0, le=1)
@@ -155,10 +155,10 @@ class DistrictClaimCreate(BaseModel):
     def require_source(self):
         if self.source_id is None:
             if self.source is not None:
-                if not self.source.title and not self.source.url:
-                    raise ValueError("Provide a source title or URL.")
-            elif not self.source_title and not self.source_url:
-                raise ValueError("Provide a source title or URL.")
+                if not self.source.url:
+                    raise ValueError("Provide a source URL or select an indexed uploaded document.")
+            elif not self.source_url:
+                raise ValueError("Provide a source URL or select an indexed uploaded document.")
         return self
 
 
@@ -172,7 +172,7 @@ class ClaimEvidenceCreate(BaseModel):
 class ClaimSourceCreate(BaseModel):
     title: str | None = Field(default=None, max_length=512)
     organization: str | None = Field(default=None, max_length=256)
-    url: str | None = Field(default=None, max_length=2048)
+    url: AnyHttpUrl | None = None
     license_name: str | None = Field(default=None, max_length=256)
 
 
@@ -196,6 +196,8 @@ class ClaimReviewCreate(BaseModel):
     def validate_corrected_value(self):
         if self.action == "corrected" and self.corrected_value is None:
             raise ValueError("A corrected value is required.")
+        if self.action == "rejected" and not (self.notes or "").strip():
+            raise ValueError("A rejection reason is required.")
         return self
 
 

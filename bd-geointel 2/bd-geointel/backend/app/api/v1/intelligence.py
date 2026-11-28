@@ -407,9 +407,9 @@ def create_claim(
             else payload.source_title.strip() if payload.source_title else ""
         )
         url = (
-            source_payload.url.strip()
+            str(source_payload.url)
             if source_payload and source_payload.url
-            else payload.source_url.strip() if payload.source_url else None
+            else str(payload.source_url) if payload.source_url else None
         )
         if not title and not url:
             raise HTTPException(status_code=422, detail="Provide a source title or URL.")
@@ -436,8 +436,15 @@ def create_claim(
             db.flush()
 
     unit = db.get(Unit, payload.unit_id) if payload.unit_id else None
+    if payload.unit_id and unit is None:
+        raise HTTPException(status_code=404, detail="Unit is unavailable.")
     if unit is None and attribute.default_unit_id:
         unit = db.get(Unit, attribute.default_unit_id)
+    if unit is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Assign a measurement unit to this numeric attribute before submitting it.",
+        )
 
     claim = CandidateClaim(
         file_id=None,

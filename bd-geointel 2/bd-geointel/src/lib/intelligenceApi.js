@@ -93,9 +93,64 @@ export function listDistrictContentDrafts(token, status = 'pending') {
   return request(`/intelligence/district-content/drafts?status_filter=${encodeURIComponent(status)}`, token);
 }
 
+export function reviseDistrictContentDraft(token, draftId, payload) {
+  return request(`/intelligence/district-content/drafts/${encodeURIComponent(draftId)}/revisions`, token, {
+    method: 'POST',
+    body: payload
+  });
+}
+
 export function reviewDistrictContentDraft(token, draftId, payload) {
   return request(`/intelligence/district-content/drafts/${encodeURIComponent(draftId)}/review`, token, {
     method: 'POST',
     body: payload
   });
+}
+
+export function withdrawDistrictContentDraft(token, draftId, reason) {
+  return request(`/intelligence/district-content/drafts/${encodeURIComponent(draftId)}/withdraw`, token, {
+    method: 'POST',
+    body: { reason }
+  });
+}
+
+function reportQuery(filters = {}) {
+  const params = new URLSearchParams();
+  if (filters.since) params.set('since', filters.since);
+  if (filters.until) params.set('until', filters.until);
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+export function getDistrictWorkflowReport(token, filters) {
+  return request(`/intelligence/reports/workflow${reportQuery(filters)}`, token);
+}
+
+export function getDistrictCoverageReport(token) {
+  return request('/intelligence/reports/district-coverage', token);
+}
+
+export async function downloadDistrictWorkflowReport(token, filters) {
+  const response = await fetch(`${API_BASE_URL}/intelligence/reports/workflow.csv${reportQuery(filters)}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!response.ok) {
+    let message = `Request failed (${response.status}).`;
+    try {
+      const body = await response.json();
+      if (typeof body.detail === 'string') message = body.detail;
+    } catch {
+      // Keep the HTTP status when an error body is not JSON.
+    }
+    throw new Error(message);
+  }
+  const blob = await response.blob();
+  const downloadUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = downloadUrl;
+  anchor.download = 'district-content-workflow.csv';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(downloadUrl);
 }

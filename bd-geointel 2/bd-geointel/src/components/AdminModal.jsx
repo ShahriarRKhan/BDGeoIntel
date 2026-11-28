@@ -34,6 +34,7 @@ export default function AdminModal({
   const [sourceUrl, setSourceUrl] = useState('');
   const [quotation, setQuotation] = useState('');
   const [pageNumber, setPageNumber] = useState('');
+  const [reviewNotes, setReviewNotes] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -50,9 +51,12 @@ export default function AdminModal({
         listIntelligenceAttributes()
       ]);
       setDistrictOptions(backendDistricts);
-      setAttributeOptions(attributes);
+      const numericAttributes = attributes.filter((attribute) =>
+        attribute.value_type === 'integer' || attribute.value_type === 'number'
+      );
+      setAttributeOptions(numericAttributes);
       setDistrictId((current) => current || backendDistricts[0]?.id || '');
-      setAttributeId((current) => current || attributes[0]?.id || '');
+      setAttributeId((current) => current || numericAttributes[0]?.id || '');
       if (accessToken) {
         setClaims(await listDistrictClaims(accessToken));
       }
@@ -101,13 +105,11 @@ export default function AdminModal({
         value: parsedValue,
         period_year: Number(periodYear),
         source_title: sourceTitle.trim() || null,
-        source_url: sourceUrl.trim() || null,
-        evidence: quotation.trim()
-          ? [{
-              quotation: quotation.trim(),
-              page_number: pageNumber ? Number(pageNumber) : null
-            }]
-          : []
+        source_url: sourceUrl.trim(),
+        evidence: [{
+          quotation: quotation.trim(),
+          page_number: pageNumber ? Number(pageNumber) : null
+        }]
       });
       setNotice('Candidate observation submitted for review.');
       setValue('');
@@ -128,7 +130,7 @@ export default function AdminModal({
     try {
       const reviewed = await reviewDistrictClaim(accessToken, claimId, {
         action,
-        notes: action === 'rejected' ? 'Rejected in district data review.' : 'Approved for publication.'
+        notes: reviewNotes[claimId]?.trim() || (action === 'approved' ? 'Approved for publication.' : '')
       });
       setClaims((current) => current.map((claim) => claim.id === reviewed.id ? reviewed : claim));
       setNotice(action === 'approved' ? 'Observation published.' : 'Observation rejected.');
@@ -184,7 +186,7 @@ export default function AdminModal({
                 </select>
               </label>
               <label className="block text-xs text-slate-300">
-                Attribute
+                Numeric statistic
                 <select value={attributeId} onChange={(event) => setAttributeId(event.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white">
                   {attributeOptions.map((attribute) => (
@@ -217,17 +219,17 @@ export default function AdminModal({
               </div>
               <label className="block text-xs text-slate-300">
                 Source title or document name
-                <input value={sourceTitle} onChange={(event) => setSourceTitle(event.target.value)}
+                <input required value={sourceTitle} onChange={(event) => setSourceTitle(event.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
               </label>
               <label className="block text-xs text-slate-300">
-                Source URL (optional if title is provided)
-                <input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)}
+                Source URL
+                <input required type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
               </label>
               <label className="block text-xs text-slate-300">
                 Supporting quotation or extracted-text evidence
-                <textarea rows={3} value={quotation} onChange={(event) => setQuotation(event.target.value)}
+                <textarea required rows={3} value={quotation} onChange={(event) => setQuotation(event.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
               </label>
               <label className="block text-xs text-slate-300">
@@ -235,7 +237,8 @@ export default function AdminModal({
                 <input type="number" min="1" value={pageNumber} onChange={(event) => setPageNumber(event.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
               </label>
-              <button type="submit" disabled={busy}
+              {attributeOptions.length === 0 && <p role="status" className="text-xs text-amber-200">Create a numeric attribute with a unit before submitting observations.</p>}
+              <button type="submit" disabled={busy || attributeOptions.length === 0}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">
                 <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
                 Submit for review
@@ -255,16 +258,22 @@ export default function AdminModal({
                   <span className="text-xs font-semibold text-slate-200">{String(claim.value)}</span>
                   <span className="rounded-md border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{claim.status}</span>
                 </div>
-                {canReview && claim.status === 'pending' && (
-                  <div className="mt-3 flex gap-2">
+                {canReview && claim.status === 'pending' && claim.submitted_by_id !== account?.id && (
+                  <div className="mt-3 space-y-2">
+                    <textarea aria-label="Review notes" rows={2} value={reviewNotes[claim.id] || ''}
+                      onChange={(event) => setReviewNotes((current) => ({ ...current, [claim.id]: event.target.value }))}
+                      placeholder="Required if rejecting; explain evidence issues."
+                      className="w-full rounded-md border border-slate-700 bg-slate-900 p-2 text-[10px] text-white" />
+                    <div className="flex gap-2">
                     <button type="button" disabled={busy} onClick={() => handleReview(claim.id, 'approved')}
                       className="flex-1 rounded-md bg-emerald-600 px-2 py-1.5 text-[10px] font-semibold text-white hover:bg-emerald-500">
                       Approve
                     </button>
-                    <button type="button" disabled={busy} onClick={() => handleReview(claim.id, 'rejected')}
+                    <button type="button" disabled={busy || !reviewNotes[claim.id]?.trim()} onClick={() => handleReview(claim.id, 'rejected')}
                       className="flex-1 rounded-md border border-rose-500/40 px-2 py-1.5 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/10">
                       Reject
                     </button>
+                    </div>
                   </div>
                 )}
               </article>
