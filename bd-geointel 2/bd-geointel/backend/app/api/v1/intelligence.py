@@ -1336,8 +1336,6 @@ def _workflow_report(
         audits_query = audits_query.where(AuditLog.created_at >= date_start)
     if date_end:
         audits_query = audits_query.where(AuditLog.created_at <= date_end)
-    if submitter_id:
-        audits_query = audits_query.where(AuditLog.actor_id == submitter_id)
     if district or submitter_id or file_type or state:
         target_ids = set(matching_batches + matching_files + matching_jobs)
         target_ids.update(item.id for item in matching_claims)
@@ -1359,6 +1357,50 @@ def _workflow_report(
     submitters = db.scalars(
         select(User).where(User.id.in_(user_ids)).order_by(User.display_name).limit(200)
     ).all() if user_ids else []
+    content_actions = db.scalars(
+        select(DistrictContentReviewAction)
+        .where(DistrictContentReviewAction.content_id.in_([item.id for item in matching_content]))
+        .order_by(DistrictContentReviewAction.created_at)
+    ).all() if matching_content else []
+    content_actions_by_id: dict[UUID, list[DistrictContentReviewAction]] = {}
+    for action in content_actions:
+        content_actions_by_id.setdefault(action.content_id, []).append(action)
+    claim_actions = db.scalars(
+        select(ReviewAction)
+        .where(ReviewAction.claim_id.in_([item.id for item in matching_claims]))
+        .order_by(ReviewAction.created_at)
+    ).all() if matching_claims else []
+    claim_actions_by_id: dict[UUID, list[ReviewAction]] = {}
+    for action in claim_actions:
+        if action.claim_id:
+            claim_actions_by_id.setdefault(action.claim_id, []).append(action)
+
+    content_submissions = []
+    for item in matching_content:
+        serialized = _read_content_draft(db, item).model_dump(mode="json")
+        serialized["review_actions"] = [
+            {
+                "action": action.action,
+                "reviewer_id": str(action.reviewer_id),
+                "notes": action.notes,
+                "created_at": action.created_at.isoformat(),
+            }
+            for action in content_actions_by_id.get(item.id, [])
+        ]
+        content_submissions.append(serialized)
+    numeric_claims = []
+    for item in matching_claims:
+        serialized = _read_claim(db, item).model_dump(mode="json")
+        serialized["review_actions"] = [
+            {
+                "action": action.action,
+                "reviewer_id": str(action.reviewer_id),
+                "notes": action.notes,
+                "created_at": action.created_at.isoformat(),
+            }
+            for action in claim_actions_by_id.get(item.id, [])
+        ]
+        numeric_claims.append(serialized)
 
     return {
         "generated_at": utc_now().isoformat(),
@@ -1379,6 +1421,8 @@ def _workflow_report(
         "claims_by_status": group_record_statuses(matching_claims),
         "district_content_by_status": group_record_statuses(matching_content),
         "sources_by_tier": sources_by_tier,
+        "content_submissions": content_submissions,
+        "numeric_claims": numeric_claims,
         "events": [
             {
                 "action": item.action,
@@ -1470,6 +1514,30 @@ def download_workflow_report(
     ):
         for key, value in report[record_type].items():
             writer.writerow(["summary", record_type, key, value, "", "", "", "", ""])
+    for item in report["content_submissions"]:
+        writer.writerow([
+            "content",
+            item["district_code"],
+            item["status"],
+            item["content_type"],
+            "district_content_draft",
+            item["id"],
+            item["created_by_id"],
+            item["created_at"],
+            json.dumps(item, ensure_ascii=False, sort_keys=True),
+        ])
+    for item in report["numeric_claims"]:
+        writer.writerow([
+            "numeric_claim",
+            item.get("district_name") or "",
+            item["status"],
+            item.get("attribute_name") or "",
+            "candidate_claim",
+            item["id"],
+            item.get("submitted_by_id") or "",
+            item["created_at"],
+            json.dumps(item, ensure_ascii=False, sort_keys=True),
+        ])
     for event in report["events"]:
         writer.writerow([
             "event",

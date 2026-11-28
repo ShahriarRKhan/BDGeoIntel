@@ -300,6 +300,15 @@ def test_content_revision_supersession_and_withdrawal_are_audited(client, monkey
         "superseded",
         "withdrawn",
     }
+    report = client.get(
+        "/api/v1/intelligence/reports/workflow?district_code=6091",
+        headers=_auth(reviewer_token),
+    )
+    assert report.status_code == 200
+    latest = next(item for item in report.json()["content_submissions"] if item["id"] == next_draft.json()["id"])
+    assert latest["ai_model"] == "unconfigured"
+    assert latest["citations"][0]["quote"] == "Cited source text."
+    assert latest["review_actions"][-1]["action"] == "withdrawn"
 
 
 def test_numeric_claim_requires_evidence_and_withdrawn_values_are_not_public(client):
@@ -397,6 +406,18 @@ def test_numeric_claim_requires_evidence_and_withdrawn_values_are_not_public(cli
     report = client.get("/api/v1/intelligence/reports/workflow", headers=_auth(reviewer_token))
     assert report.status_code == 200
     assert report.json()["claims_by_status"]["published"] == 1
+    filtered_report = client.get(
+        f"/api/v1/intelligence/reports/workflow?district_code=5081&submitter_id={me.json()['id']}&state=published",
+        headers=_auth(reviewer_token),
+    )
+    assert filtered_report.status_code == 200
+    assert filtered_report.json()["claims_by_status"] == {"published": 1}
+    assert filtered_report.json()["district_content_by_status"] == {}
+    assert filtered_report.json()["filters"]["district_code"] == "5081"
+    numeric_claim = filtered_report.json()["numeric_claims"][0]
+    assert numeric_claim["source_url"] == "https://bbs.gov.bd/reports/rajshahi"
+    assert numeric_claim["evidence"][0]["quotation"] == "Population count: 1,234."
+    assert numeric_claim["review_actions"][0]["action"] == "approved"
     empty_period = client.get(
         "/api/v1/intelligence/reports/workflow?since=2999-01-01&until=2999-12-31",
         headers=_auth(reviewer_token),
@@ -407,6 +428,10 @@ def test_numeric_claim_requires_evidence_and_withdrawn_values_are_not_public(cli
         "/api/v1/intelligence/reports/workflow?since=2025-01-01&until=2024-12-31",
         headers=_auth(reviewer_token),
     ).status_code == 422
+    assert client.get(
+        "/api/v1/intelligence/reports/workflow?district_code=missing",
+        headers=_auth(reviewer_token),
+    ).status_code == 404
     csv_report = client.get("/api/v1/intelligence/reports/workflow.csv", headers=_auth(reviewer_token))
     assert csv_report.status_code == 200
     assert "district-content-workflow.csv" in csv_report.headers["content-disposition"]
