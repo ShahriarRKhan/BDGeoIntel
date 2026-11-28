@@ -35,6 +35,7 @@ services:
       CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
       ENVIRONMENT: ${GEOINTEL_ENVIRONMENT:-development}
       JWT_SECRET: ${GEOINTEL_JWT_SECRET:-local-development-only-secret-change-before-deploy}
+      ADMIN_TEST_MODE: ${GEOINTEL_ADMIN_TEST_MODE:-false}
       INITIAL_SUPER_ADMIN_EMAILS: ${GEOINTEL_INITIAL_SUPER_ADMIN_EMAILS:-}
       GEOINTEL_GEOGRAPHY_SEED_PATH: /app/data/bangladeshDistrictBoundaries.json
       STORAGE_BACKEND: ${GEOINTEL_STORAGE_BACKEND:-local}
@@ -51,7 +52,7 @@ services:
       - ./src/data/bangladeshDistrictBoundaries.json:/app/data/bangladeshDistrictBoundaries.json:ro
       - uploads_data:/app/storage
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       postgres:
         condition: service_healthy

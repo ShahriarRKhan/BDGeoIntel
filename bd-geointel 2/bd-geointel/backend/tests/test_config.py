@@ -9,6 +9,19 @@ def test_production_settings_reject_default_secrets():
         Settings(environment="production")
 
 
+def test_admin_test_mode_is_limited_to_development():
+    settings = Settings(admin_test_mode=True)
+
+    assert settings.admin_test_mode is True
+    with pytest.raises(ValidationError, match="ADMIN_TEST_MODE"):
+        Settings(
+            environment="production",
+            admin_test_mode=True,
+            jwt_secret="a-unique-production-secret-with-more-than-32-characters",
+            database_url="postgresql+psycopg://geo:strong-password@db.example.test/geointel",
+        )
+
+
 def test_production_settings_reject_default_database_password():
     with pytest.raises(ValidationError, match="database password"):
         Settings(

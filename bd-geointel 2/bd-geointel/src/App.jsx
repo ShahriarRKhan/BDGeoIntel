@@ -13,6 +13,7 @@ import { DISTRICTS_DATA } from './data/districtsData';
 import { useGeolocationTracking } from './hooks/useGeolocationTracking';
 import {
   getLocationUser,
+  LOCAL_ADMIN_TEST_EMAIL,
   LOCATION_ACCESS_TOKEN_KEY,
   setLocationSharing
 } from './lib/locationGroupsApi';
@@ -66,7 +67,8 @@ export default function App() {
           email: account.email,
           name: account.display_name,
           roles: account.roles || [],
-          role: getFrontendRole(account)
+          role: getFrontendRole(account),
+          isTestAccount: account.email === LOCAL_ADMIN_TEST_EMAIL
         });
       })
       .catch(() => {
@@ -259,6 +261,7 @@ export default function App() {
         onLogin={(account) => {
           setAccessToken(sessionStorage.getItem(LOCATION_ACCESS_TOKEN_KEY) || '');
           setSessionUser(account);
+          if (account.isTestAccount) setActiveView('admin');
         }}
       />
     );
@@ -277,6 +280,7 @@ export default function App() {
           onOpenLocation={() => setIsLocationSharingOpen(true)}
           accessToken={accessToken}
           account={sessionUser}
+          isTestMode={sessionUser.isTestAccount === true}
           onTokenChange={(token) => {
             if (token) sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, token);
             else sessionStorage.removeItem(LOCATION_ACCESS_TOKEN_KEY);

@@ -2,6 +2,7 @@ export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
 ).replace(/\/+$/, '');
 export const LOCATION_ACCESS_TOKEN_KEY = 'bd-geointel-location-access-token-v1';
+export const LOCAL_ADMIN_TEST_EMAIL = 'admin-test@localhost.invalid';
 
 async function request(path, { token, ...options } = {}) {
   const headers = new Headers(options.headers || {});
@@ -46,6 +47,10 @@ export function loginLocationUser({ email, password }) {
     method: 'POST',
     body: new URLSearchParams({ username: email, password })
   });
+}
+
+export function createLocalAdminTestSession() {
+  return request('/auth/test-admin', { method: 'POST' });
 }
 
 export function getLocationUser(token) {

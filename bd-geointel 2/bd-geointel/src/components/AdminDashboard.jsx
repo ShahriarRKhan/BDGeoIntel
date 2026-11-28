@@ -15,6 +15,7 @@ export default function AdminDashboard({
   onOpenLocation,
   accessToken,
   account,
+  isTestMode = false,
   onTokenChange,
   onAccountChange
 }) {
@@ -52,8 +53,10 @@ export default function AdminDashboard({
           )}
         </header>
 
-        <div className="mt-6 rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 text-sm leading-6 text-amber-100">
-          Admin navigation is selected from backend-issued role assignments. FastAPI enforces document permissions; the frontend only presents controls available to the signed-in role.
+        <div role={isTestMode ? 'alert' : undefined} className="mt-6 rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 text-sm leading-6 text-amber-100">
+          {isTestMode
+            ? 'Local admin test mode is active. This development-only session bypasses credential sign-in and has Super Admin permissions. Keep the API bound to localhost; never enable this mode in production.'
+            : 'Admin navigation is selected from backend-issued role assignments. FastAPI enforces document permissions; the frontend only presents controls available to the signed-in role.'}
         </div>
 
         <section className="mt-6 grid gap-4 sm:grid-cols-3">

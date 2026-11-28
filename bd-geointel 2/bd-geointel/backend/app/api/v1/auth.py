@@ -1,4 +1,5 @@
 import re
+from secrets import token_urlsafe
 from typing import Annotated
 from uuid import UUID
 
@@ -13,8 +14,8 @@ from app.api.dependencies import (
     get_user_roles,
     require_roles,
 )
-from app.core.security import create_access_token, hash_password, verify_password
 from app.core.config import get_settings
+from app.core.security import create_access_token, hash_password, verify_password
 from app.models.intelligence import Role, UserRole
 from app.models.user import User
 from app.schemas.auth import RoleAssignment, TokenRead, UserAdminRead, UserCreate, UserRead
@@ -176,6 +177,46 @@ def login(
                 )
             )
             db.commit()
+    return TokenRead(access_token=create_access_token(user.id))
+
+
+@router.post("/test-admin", response_model=TokenRead)
+def create_local_admin_test_session(db: DbSession) -> TokenRead:
+    settings = get_settings()
+    if not settings.admin_test_mode or settings.environment != "development":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Local admin test mode is disabled.",
+        )
+
+    email = "admin-test@localhost.invalid"
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        user = User(
+            email=email,
+            display_name="Local Admin Test",
+            password_hash=hash_password(token_urlsafe(48)),
+        )
+        db.add(user)
+        db.flush()
+
+    roles = ensure_roles(db)
+    admin_role = roles["Super Admin"]
+    assignment = db.scalar(
+        select(UserRole).where(
+            UserRole.user_id == user.id,
+            UserRole.role_id == admin_role.id,
+        )
+    )
+    if assignment is None:
+        db.add(
+            UserRole(
+                user_id=user.id,
+                role_id=admin_role.id,
+                assigned_by_id=None,
+            )
+        )
+    db.commit()
     return TokenRead(access_token=create_access_token(user.id))
 
 

@@ -16,6 +16,8 @@ The dashboard's ten sample district indicator records remain bundled in `src/dat
 
 The app opens with a presentation login and overview. **Continue as a guest** enters a non-account demo view and does not receive a backend role or protected API access. Registered backend accounts authenticate with email/password and receive role assignments from `/auth/me`. Super Admin, Data Manager, and Reviewer accounts can open the admin workspace; Viewer accounts cannot. The overview provides links to the existing district explorer, boundary map, zilla intelligence map, and optional Google Maps preview.
 
+For manual local admin testing, the development sign-in page also shows **Open admin workspace (local test only)**. This requests a temporary-purpose Super Admin test session from the backend without credentials. Enable `GEOINTEL_ADMIN_TEST_MODE=true` in the root `.env` used by Docker Compose (or `ADMIN_TEST_MODE=true` in `backend\.env` for a directly run API). The setting is rejected outside `ENVIRONMENT=development`; the Compose API port is bound to `127.0.0.1`. The test account can perform real backend operations, so never expose the development API or enable this mode in a shared or production environment. Normal account authentication and role checks remain unchanged.
+
 The admin/viewer split is enforced in FastAPI and mirrored in the React navigation. Viewer sessions do not render admin controls. Backend role middleware blocks unauthorized document and user-management API calls even if browser UI state is manipulated.
 
 ## Stack

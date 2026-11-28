@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createLocationGroup,
+  createLocalAdminTestSession,
   getLocationGroup,
   joinLocationGroup,
   loginLocationUser,
@@ -14,6 +15,24 @@ afterEach(() => {
 });
 
 describe('location group API client', () => {
+  it('requests a local admin test session without regular credentials', async () => {
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ access_token: 'local-admin-token' })
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(createLocalAdminTestSession()).resolves.toEqual({
+      access_token: 'local-admin-token'
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      'http://127.0.0.1:8000/api/v1/auth/test-admin',
+      expect.objectContaining({ method: 'POST' })
+    );
+    expect(fetch.mock.calls[0][1].headers.get('Authorization')).toBeNull();
+  });
+
   it('sends authenticated group requests using the API contract', async () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,

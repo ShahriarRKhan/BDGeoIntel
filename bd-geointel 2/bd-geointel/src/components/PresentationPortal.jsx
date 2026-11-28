@@ -35,6 +35,8 @@ import {
 } from 'recharts';
 import {
   getLocationUser,
+  createLocalAdminTestSession,
+  LOCAL_ADMIN_TEST_EMAIL,
   loginLocationUser,
   LOCATION_ACCESS_TOKEN_KEY
 } from '../lib/locationGroupsApi';
@@ -83,6 +85,28 @@ function PrototypeLogin({ onLogin }) {
         role: (account.roles || []).some((role) =>
           ['Super Admin', 'Data Manager', 'Reviewer'].includes(role)
         ) ? 'admin' : 'viewer'
+      });
+    } catch (error) {
+      setAuthError(error.message);
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleAdminTestLogin = async () => {
+    setAuthBusy(true);
+    setAuthError('');
+    try {
+      const auth = await createLocalAdminTestSession();
+      const account = await getLocationUser(auth.access_token);
+      sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, auth.access_token);
+      onLogin({
+        id: account.id,
+        email: account.email,
+        name: account.display_name,
+        roles: account.roles || [],
+        role: 'admin',
+        isTestAccount: account.email === LOCAL_ADMIN_TEST_EMAIL
       });
     } catch (error) {
       setAuthError(error.message);
@@ -202,6 +226,17 @@ function PrototypeLogin({ onLogin }) {
               </button>
             </form>
 
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                onClick={handleAdminTestLogin}
+                disabled={authBusy}
+                className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-amber-300 bg-amber-50 text-sm font-semibold text-amber-950 transition hover:bg-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-700/15 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {authBusy ? 'Opening test workspace…' : 'Open admin workspace (local test only)'}
+              </button>
+            )}
+
             {authError && (
               <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-5 text-rose-700">
                 {authError}
@@ -223,7 +258,7 @@ function PrototypeLogin({ onLogin }) {
             <div className="mt-6 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900">
               <ShieldCheck size={17} className="mt-0.5 shrink-0 text-amber-700" />
               <p>
-                <strong>Connected account sign-in.</strong> The email and password are sent to the configured BD GeoIntel API. Guest/demo access does not require an account.
+                <strong>Connected account sign-in.</strong> The email and password are sent to the configured BD GeoIntel API. Guest/demo access does not require an account. The separate admin test access is development-only and requires the backend test flag.
               </p>
             </div>
           </div>

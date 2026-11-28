@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     jwt_secret: str = "local-development-only-secret-change-before-deploy"
     access_token_minutes: int = 30
+    admin_test_mode: bool = False
     max_upload_file_bytes: int = 25 * 1024 * 1024
     storage_backend: Literal["local", "r2"] = "local"
     storage_root: Path = Path("./storage")
@@ -48,6 +49,10 @@ class Settings(BaseSettings):
             "local-development-only"
         ):
             raise ValueError("Set a unique JWT_SECRET in production.")
+        if self.admin_test_mode and self.environment != "development":
+            raise ValueError(
+                "ADMIN_TEST_MODE can only be enabled when ENVIRONMENT=development."
+            )
         if self.environment == "production" and make_url(
             self.database_url
         ).password == "geointel":
