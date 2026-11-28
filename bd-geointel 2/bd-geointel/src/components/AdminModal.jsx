@@ -5,7 +5,8 @@ import {
   listDistrictClaims,
   listIntelligenceAttributes,
   listIntelligenceDistricts,
-  reviewDistrictClaim
+  reviewDistrictClaim,
+  withdrawDistrictObservation
 } from '../lib/intelligenceApi';
 
 const PREDEFINED_KEYS = new Set([
@@ -134,8 +135,34 @@ export default function AdminModal({
       });
       setClaims((current) => current.map((claim) => claim.id === reviewed.id ? reviewed : claim));
       setNotice(action === 'approved' ? 'Observation published.' : 'Observation rejected.');
+      if (action === 'approved') {
+        window.dispatchEvent(new CustomEvent('bd-geointel:district-content-updated'));
+      }
     } catch (reviewError) {
       setError(reviewError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleWithdraw = async (claim) => {
+    const reason = reviewNotes[claim.id]?.trim() || '';
+    if (!reason) {
+      setError('Add a reason before withdrawing a published observation.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await withdrawDistrictObservation(accessToken, claim.published_observation_id, reason);
+      setClaims((current) => current.map((item) => item.id === claim.id
+        ? { ...item, published_observation_status: 'withdrawn' }
+        : item));
+      window.dispatchEvent(new CustomEvent('bd-geointel:district-content-updated'));
+      setNotice('Numeric observation withdrawn from the public district map.');
+    } catch (withdrawError) {
+      setError(withdrawError.message);
     } finally {
       setBusy(false);
     }
@@ -255,9 +282,25 @@ export default function AdminModal({
             ) : claims.slice(0, 30).map((claim) => (
               <article key={claim.id} className="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-200">{String(claim.value)}</span>
+                  <span className="text-xs font-semibold text-slate-200">
+                    {claim.district_name || 'District'} · {claim.attribute_name || 'Statistic'}: {String(claim.value)}
+                    {claim.unit_symbol ? ` ${claim.unit_symbol}` : ''}
+                    {claim.period_start ? ` · ${claim.period_start.slice(0, 4)}` : ''}
+                  </span>
                   <span className="rounded-md border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{claim.status}</span>
                 </div>
+                <p className="mt-2 text-[10px] text-slate-400">
+                  {claim.source_title || 'Source not supplied'}
+                  {claim.source_url && <> · <a href={claim.source_url} target="_blank" rel="noreferrer" className="text-sky-300 underline">Open source</a></>}
+                </p>
+                {claim.evidence?.map((evidence, index) => (
+                  <blockquote key={`${claim.id}-evidence-${index}`} className="mt-2 border-l-2 border-emerald-500/50 pl-2 text-[10px] leading-5 text-slate-400">
+                    “{evidence.quotation}”
+                    {evidence.page_number && ` · page ${evidence.page_number}`}
+                    {evidence.sheet_name && ` · ${evidence.sheet_name}`}
+                    {evidence.cell_coordinate && ` · ${evidence.cell_coordinate}`}
+                  </blockquote>
+                ))}
                 {canReview && claim.status === 'pending' && claim.submitted_by_id !== account?.id && (
                   <div className="mt-3 space-y-2">
                     <textarea aria-label="Review notes" rows={2} value={reviewNotes[claim.id] || ''}
@@ -274,6 +317,19 @@ export default function AdminModal({
                       Reject
                     </button>
                     </div>
+                  </div>
+                )}
+                {canReview && claim.published_observation_status === 'published' && claim.published_observation_id && (
+                  <div className="mt-3 space-y-2">
+                    <textarea aria-label="Observation withdrawal reason" rows={2}
+                      value={reviewNotes[claim.id] || ''}
+                      onChange={(event) => setReviewNotes((current) => ({ ...current, [claim.id]: event.target.value }))}
+                      placeholder="Required reason for removing this published statistic."
+                      className="w-full rounded-md border border-slate-700 bg-slate-900 p-2 text-[10px] text-white" />
+                    <button type="button" disabled={busy || !reviewNotes[claim.id]?.trim()} onClick={() => handleWithdraw(claim)}
+                      className="min-h-9 w-full rounded-md border border-rose-500/40 px-2 py-1.5 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/10 disabled:opacity-50">
+                      Withdraw published statistic
+                    </button>
                   </div>
                 )}
               </article>

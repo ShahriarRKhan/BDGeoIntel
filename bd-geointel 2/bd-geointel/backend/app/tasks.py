@@ -1,5 +1,6 @@
 from datetime import datetime
 import logging
+from typing import Any
 from uuid import UUID
 
 from celery.app.task import Task
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.core.config import get_settings
 from app.models.intelligence import (
+    AuditLog,
     ExtractedContent,
     ExtractionJob,
     UploadBatch,
@@ -22,6 +24,27 @@ from app.worker import celery_app
 
 logger = logging.getLogger(__name__)
 MAX_EXTRACTION_ATTEMPTS = 3
+
+
+def _audit_extraction_job(
+    db: Session,
+    job: ExtractionJob,
+    *,
+    action: str,
+    details: dict[str, Any],
+) -> None:
+    db.add(AuditLog(
+        actor_id=None,
+        action=action,
+        target_type="extraction_job",
+        target_id=job.id,
+        details={
+            "file_id": str(job.file_id),
+            "batch_id": str(job.file.batch_id),
+            "attempt": job.attempts,
+            **details,
+        },
+    ))
 
 
 def purge_expired_groups(db: Session, now: datetime | None = None) -> int:
@@ -94,6 +117,12 @@ def process_extraction_job(task: Task, job_id: str) -> str:
             job.completed_at = utc_now()
             job.file.status = "failed"
             _update_batch_status(db, job.file.batch_id)
+            _audit_extraction_job(
+                db,
+                job,
+                action="extraction.failed",
+                details={"error": job.error_message},
+            )
             db.commit()
             return job.status
 
@@ -105,6 +134,12 @@ def process_extraction_job(task: Task, job_id: str) -> str:
         job.file.status = "processing"
         job.file.batch.status = "processing"
         job.file.batch.completed_at = None
+        _audit_extraction_job(
+            db,
+            job,
+            action="extraction.started",
+            details={"redelivered": redelivered},
+        )
         file_id = job.file.id
         batch_id = job.file.batch_id
         storage_key = job.file.storage_key
@@ -131,6 +166,12 @@ def process_extraction_job(task: Task, job_id: str) -> str:
                 job.completed_at = utc_now()
                 job.file.status = "failed"
                 _update_batch_status(db, batch_id)
+                _audit_extraction_job(
+                    db,
+                    job,
+                    action="extraction.failed",
+                    details={"error": job.error_message},
+                )
                 db.commit()
             return "failed"
 
@@ -162,5 +203,11 @@ def process_extraction_job(task: Task, job_id: str) -> str:
         job.error_message = None
         job.file.status = "review"
         _update_batch_status(db, batch_id)
+        _audit_extraction_job(
+            db,
+            job,
+            action="extraction.completed",
+            details={"segment_count": len(extracted)},
+        )
         db.commit()
         return "completed"

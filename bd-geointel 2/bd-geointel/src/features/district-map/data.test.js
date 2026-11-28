@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getVerifiedAttributes,
+  normalizePublishedObservation,
   resolveZilla
 } from './data';
 import zillas from '../../../data/zilla/core/zillas.json';
@@ -27,5 +28,20 @@ describe('zilla file data adapter', () => {
     ];
 
     expect(getVerifiedAttributes('2019', { 2019: values })).toEqual([values[0]]);
+  });
+
+  it('preserves numeric evidence citations in district statistics', () => {
+    const observation = normalizePublishedObservation({
+      attribute_key: 'population',
+      period_start: '2022-01-01',
+      published_at: '2024-01-01T00:00:00Z',
+      citations: [{ quote: 'Population count: 1,234.', page_number: 12 }]
+    });
+
+    expect(observation).toMatchObject({
+      attribute_key: 'population_total',
+      year: '2022',
+      citation: 'Population count: 1,234. · page 12'
+    });
   });
 });

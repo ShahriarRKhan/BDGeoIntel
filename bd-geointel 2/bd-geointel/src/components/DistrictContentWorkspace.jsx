@@ -8,7 +8,9 @@ import {
   listDistrictContentDrafts,
   listIntelligenceDistricts,
   listIntelligenceSources,
-  reviewDistrictContentDraft
+  reviseDistrictContentDraft,
+  reviewDistrictContentDraft,
+  withdrawDistrictContentDraft
 } from '../lib/intelligenceApi';
 
 const CONTENT_TYPES = [
@@ -22,6 +24,9 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
   const [sources, setSources] = useState([]);
   const [batches, setBatches] = useState([]);
   const [drafts, setDrafts] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('pending');
+  const [reviewNotes, setReviewNotes] = useState({});
+  const [revisionValues, setRevisionValues] = useState({});
   const [districtCode, setDistrictCode] = useState('');
   const [contentType, setContentType] = useState('overview');
   const [language, setLanguage] = useState('en');
@@ -48,7 +53,7 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
     const [nextDistricts, nextSources, nextDrafts, nextBatches] = await Promise.all([
       listIntelligenceDistricts(),
       listIntelligenceSources(accessToken),
-      listDistrictContentDrafts(accessToken),
+      listDistrictContentDrafts(accessToken, statusFilter),
       listUploadBatches(accessToken)
     ]);
     setDistricts(nextDistricts);
@@ -66,7 +71,7 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
     Promise.all([
       listIntelligenceDistricts(),
       listIntelligenceSources(accessToken),
-      listDistrictContentDrafts(accessToken),
+      listDistrictContentDrafts(accessToken, statusFilter),
       listUploadBatches(accessToken)
     ]).then(([nextDistricts, nextSources, nextDrafts, nextBatches]) => {
       if (!active) return;
@@ -81,7 +86,7 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
       if (active) setError(loadError.message);
     });
     return () => { active = false; };
-  }, [accessToken]);
+  }, [accessToken, statusFilter]);
 
   const handleUrlIngest = async (event) => {
     event.preventDefault();
@@ -155,20 +160,71 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
   };
 
   const handleReview = async (draft, action) => {
+    const notes = reviewNotes[draft.id]?.trim() || '';
+    if (['rejected', 'changes_requested'].includes(action) && !notes) {
+      setError('Add a reason before returning or rejecting this draft.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const reviewed = await reviewDistrictContentDraft(accessToken, draft.id, { action });
+      const reviewed = await reviewDistrictContentDraft(accessToken, draft.id, { action, notes });
       setDrafts((current) => current.map((item) => item.id === reviewed.id ? reviewed : item));
       setNotice(action === 'approved'
         ? 'Draft approved and published to the public district map.'
-        : 'Draft rejected and kept out of the public map.');
+        : action === 'changes_requested'
+          ? 'Changes requested. The current content remains unpublished.'
+          : 'Draft rejected and kept out of the public map.');
       if (action === 'approved') {
         window.dispatchEvent(new CustomEvent('bd-geointel:district-content-updated'));
       }
     } catch (reviewError) {
       setError(reviewError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRevision = async (draft) => {
+    const values = revisionValues[draft.id] || draft;
+    const evidenceIds = [...new Set(draft.citations.map((citation) => citation.evidence_id))];
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const revision = await reviseDistrictContentDraft(accessToken, draft.id, {
+        title: values.title,
+        body: values.body,
+        event_date: draft.content_type === 'event' ? values.event_date : null,
+        date_precision: draft.content_type === 'event' ? values.date_precision : null,
+        evidence_ids: evidenceIds
+      });
+      setDrafts((current) => [revision, ...current]);
+      setNotice(`Revision ${revision.version} submitted as a new review item.`);
+    } catch (revisionError) {
+      setError(revisionError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleWithdraw = async (draft) => {
+    const reason = reviewNotes[draft.id]?.trim() || '';
+    if (!reason) {
+      setError('Add a reason before withdrawing published content.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const withdrawn = await withdrawDistrictContentDraft(accessToken, draft.id, reason);
+      setDrafts((current) => current.map((item) => item.id === withdrawn.id ? withdrawn : item));
+      window.dispatchEvent(new CustomEvent('bd-geointel:district-content-updated'));
+      setNotice('Published content withdrawn from the public district map.');
+    } catch (withdrawError) {
+      setError(withdrawError.message);
     } finally {
       setBusy(false);
     }
@@ -294,10 +350,21 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
 
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-xs font-semibold text-slate-100">Pending human review ({drafts.length})</h3>
+          <div>
+            <h3 className="text-xs font-semibold text-slate-100">District content lifecycle ({drafts.length})</h3>
+            <p className="mt-1 text-[11px] text-slate-500">Each revision and review decision is retained in the audit history.</p>
+          </div>
+          <label className="text-xs text-slate-400">
+            Status
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="ml-2 min-h-9 rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs text-white">
+              {['pending', 'changes_requested', 'published', 'rejected', 'superseded', 'withdrawn', 'all'].map((status) =>
+                <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>
+              )}
+            </select>
+          </label>
         </div>
         {drafts.length === 0 ? (
-          <p className="rounded-lg border border-slate-800 bg-slate-950/40 p-4 text-xs text-slate-500">No pending district content drafts.</p>
+          <p className="rounded-lg border border-slate-800 bg-slate-950/40 p-4 text-xs text-slate-500">No district content in this status.</p>
         ) : drafts.map((draft) => (
           <article key={draft.id} className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -305,12 +372,16 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
                 <h4 className="text-sm font-semibold text-white">{draft.title}</h4>
                 <p className="mt-1 text-[11px] text-slate-400">
                   BBS {draft.district_code} · {draft.content_type} · {draft.language.toUpperCase()}
+                  {' · '}v{draft.version}
                   {draft.event_date ? ` · ${draft.event_date} (${draft.date_precision} precision)` : ''}
                 </p>
               </div>
               <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">{draft.status}</span>
             </div>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-200">{draft.body}</p>
+            {draft.previous_version_id && <p className="mt-2 text-[10px] text-slate-500">Previous version: {draft.previous_version_id}</p>}
+            {draft.supersedes_content_id && <p className="mt-1 text-[10px] text-slate-500">Supersedes published version: {draft.supersedes_content_id}</p>}
+            {draft.withdrawal_reason && <p className="mt-2 text-xs text-rose-200">Withdrawal reason: {draft.withdrawal_reason}</p>}
             <div className="mt-3 space-y-2">
               {draft.citations.map((citation) => (
                 <blockquote key={citation.evidence_id} className="rounded-lg border-l-2 border-emerald-500/60 bg-slate-900 px-3 py-2 text-xs text-slate-400">
@@ -325,10 +396,51 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
                 </blockquote>
               ))}
             </div>
-            {canReview && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => handleReview(draft, 'approved')} disabled={busy} className="min-h-10 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">Approve &amp; publish</button>
-                <button type="button" onClick={() => handleReview(draft, 'rejected')} disabled={busy} className="min-h-10 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/10 disabled:opacity-50">Reject</button>
+            {canSubmit && draft.status === 'changes_requested' && (
+              <div className="mt-3 space-y-2 rounded-lg border border-indigo-500/20 bg-indigo-950/10 p-3">
+                <p className="text-xs font-semibold text-indigo-200">Revise and resubmit</p>
+                <input aria-label="Revised title" value={(revisionValues[draft.id] || draft).title}
+                  onChange={(event) => setRevisionValues((current) => ({ ...current, [draft.id]: { ...(current[draft.id] || draft), title: event.target.value } }))}
+                  className="min-h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs text-white" />
+                <textarea aria-label="Revised content" rows={4} value={(revisionValues[draft.id] || draft).body}
+                  onChange={(event) => setRevisionValues((current) => ({ ...current, [draft.id]: { ...(current[draft.id] || draft), body: event.target.value } }))}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" />
+                {draft.content_type === 'event' && (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="text-xs text-slate-400">Event date
+                      <input type="date" value={(revisionValues[draft.id] || draft).event_date || ''}
+                        onChange={(event) => setRevisionValues((current) => ({ ...current, [draft.id]: { ...(current[draft.id] || draft), event_date: event.target.value } }))}
+                        className="mt-1 min-h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs text-white" />
+                    </label>
+                    <label className="text-xs text-slate-400">Date precision
+                      <select value={(revisionValues[draft.id] || draft).date_precision || 'day'}
+                        onChange={(event) => setRevisionValues((current) => ({ ...current, [draft.id]: { ...(current[draft.id] || draft), date_precision: event.target.value } }))}
+                        className="mt-1 min-h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs text-white">
+                        <option value="year">Year</option><option value="month">Month</option><option value="day">Day</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
+                <button type="button" onClick={() => handleRevision(draft)} disabled={busy || !draft.citations.length} className="min-h-10 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">Submit new version for review</button>
+              </div>
+            )}
+            {canReview && (draft.status === 'pending' || draft.status === 'published') && (
+              <div className="mt-3 space-y-2">
+                {(draft.status === 'pending' || draft.status === 'published') && (
+                  <textarea aria-label={draft.status === 'published' ? 'Withdrawal reason' : 'Review notes'}
+                    rows={2} value={reviewNotes[draft.id] || ''}
+                    onChange={(event) => setReviewNotes((current) => ({ ...current, [draft.id]: event.target.value }))}
+                    placeholder={draft.status === 'published' ? 'Reason required to withdraw.' : 'Required to request changes or reject; optional for approval.'}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" />
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {draft.status === 'pending' && <>
+                    <button type="button" onClick={() => handleReview(draft, 'approved')} disabled={busy} className="min-h-10 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">Approve &amp; publish</button>
+                    <button type="button" onClick={() => handleReview(draft, 'changes_requested')} disabled={busy || !reviewNotes[draft.id]?.trim()} className="min-h-10 rounded-lg border border-amber-500/30 px-3 text-xs font-semibold text-amber-200 hover:bg-amber-500/10 disabled:opacity-50">Request changes</button>
+                    <button type="button" onClick={() => handleReview(draft, 'rejected')} disabled={busy || !reviewNotes[draft.id]?.trim()} className="min-h-10 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/10 disabled:opacity-50">Reject</button>
+                  </>}
+                  {draft.status === 'published' && <button type="button" onClick={() => handleWithdraw(draft)} disabled={busy || !reviewNotes[draft.id]?.trim()} className="min-h-10 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/10 disabled:opacity-50">Withdraw publication</button>}
+                </div>
               </div>
             )}
           </article>

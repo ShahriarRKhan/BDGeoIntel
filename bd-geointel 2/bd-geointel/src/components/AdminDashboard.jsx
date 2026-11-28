@@ -4,6 +4,7 @@ import AdminModal from './AdminModal';
 import AdminDocumentWorkspace from './AdminDocumentWorkspace';
 import AdminUserManagement from './AdminUserManagement';
 import DistrictContentWorkspace from './DistrictContentWorkspace';
+import AdminWorkflowReports from './AdminWorkflowReports';
 
 export default function AdminDashboard({
   districts,
@@ -81,6 +82,8 @@ export default function AdminDashboard({
         <div className="mt-6">
           <DistrictContentWorkspace accessToken={accessToken} account={account} />
         </div>
+
+        <AdminWorkflowReports accessToken={accessToken} account={account} />
 
         <AdminUserManagement accessToken={accessToken} account={account} />
 

@@ -10,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
 from app.models.intelligence import (
+    AuditLog,
     ExtractedContent,
     ExtractionJob,
     UploadBatch,
@@ -111,6 +112,10 @@ def test_extraction_task_persists_content_and_terminal_status(
             "Dhaka | 42",
         ]
         assert content[0].metadata_json["document_id"] == str(file_id)
+        audit_actions = set(session.scalars(
+            select(AuditLog.action).where(AuditLog.target_id == job_id)
+        ).all())
+        assert audit_actions == {"extraction.started", "extraction.completed"}
 
 
 def test_extraction_task_reports_malformed_content_and_enforces_attempt_limit(
@@ -127,6 +132,14 @@ def test_extraction_task_reports_malformed_content_and_enforces_attempt_limit(
         assert "UTF-8 or UTF-16" in job.error_message
         assert session.get(UploadedFile, file_id).status == "failed"
         assert session.get(UploadBatch, batch_id).status == "failed"
+        failed_audits = session.scalars(
+            select(AuditLog).where(
+                AuditLog.target_id == job_id,
+                AuditLog.action == "extraction.failed",
+            )
+        ).all()
+        assert len(failed_audits) == 1
+        assert "UTF-8 or UTF-16" in failed_audits[0].details["error"]
 
         job.status = "queued"
         job.attempts = tasks.MAX_EXTRACTION_ATTEMPTS
@@ -137,6 +150,12 @@ def test_extraction_task_reports_malformed_content_and_enforces_attempt_limit(
         job = session.get(ExtractionJob, job_id)
         assert job.attempts == tasks.MAX_EXTRACTION_ATTEMPTS
         assert "stopped after" in job.error_message
+        assert len(session.scalars(
+            select(AuditLog).where(
+                AuditLog.target_id == job_id,
+                AuditLog.action == "extraction.failed",
+            )
+        ).all()) == 2
 
 
 def test_worker_redelivery_reclaims_a_processing_job(

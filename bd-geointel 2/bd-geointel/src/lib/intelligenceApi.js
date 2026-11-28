@@ -63,6 +63,13 @@ export function reviewDistrictClaim(token, claimId, payload) {
   });
 }
 
+export function withdrawDistrictObservation(token, observationId, reason) {
+  return request(`/intelligence/observations/${encodeURIComponent(observationId)}/withdraw`, token, {
+    method: 'POST',
+    body: { reason }
+  });
+}
+
 export function listIntelligenceAudit(token) {
   return request('/intelligence/audit', token);
 }

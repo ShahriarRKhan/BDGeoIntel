@@ -22,6 +22,7 @@ from app.api.dependencies import (
 )
 from app.core.config import get_settings
 from app.models.intelligence import (
+    AuditLog,
     ExtractedContent,
     ExtractionJob,
     UploadedFile,
@@ -60,6 +61,17 @@ def _dispatch_jobs(db: DbSession, batch: UploadBatch, jobs: list[ExtractionJob])
             job.error_message = "Could not queue this extraction job. Try again later."
             job.completed_at = utc_now()
             job.file.status = "failed"
+            db.add(AuditLog(
+                actor_id=None,
+                action="extraction.dispatch_failed",
+                target_type="extraction_job",
+                target_id=job.id,
+                details={
+                    "file_id": str(job.file_id),
+                    "batch_id": str(batch.id),
+                    "error": job.error_message,
+                },
+            ))
 
     all_jobs = [job for uploaded_file in batch.files for job in uploaded_file.jobs]
     if all_jobs and all(job.status == "failed" for job in all_jobs):
@@ -208,6 +220,16 @@ def create_upload_batch(
             db.add(uploaded_file)
             db.flush()
             db.add(ExtractionJob(file_id=uploaded_file.id, status="queued"))
+        db.add(AuditLog(
+            actor_id=user.id,
+            action="upload.batch_created",
+            target_type="upload_batch",
+            target_id=batch.id,
+            details={
+                "file_count": len(staged),
+                "total_bytes": sum(item["size_bytes"] for item in staged),
+            },
+        ))
         try:
             db.commit()
         except IntegrityError as error:

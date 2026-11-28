@@ -78,6 +78,28 @@ function normalizePublicSource(source) {
   };
 }
 
+export function normalizePublishedObservation(observation) {
+  const attributeKey = observation.attribute_key === 'population'
+    ? 'population_total'
+    : observation.attribute_key;
+  const citation = observation.citations?.[0];
+  return {
+    ...observation,
+    attribute_key: attributeKey,
+    year: observation.period_start?.slice(0, 4) || null,
+    valid_from: observation.period_start,
+    verified_at: observation.published_at,
+    citation: citation
+      ? [
+          citation.quote,
+          citation.page_number ? `page ${citation.page_number}` : null,
+          citation.sheet_name,
+          citation.cell_coordinate
+        ].filter(Boolean).join(' · ')
+      : null
+  };
+}
+
 async function fetchPublishedMapData() {
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), 5000);
@@ -119,16 +141,7 @@ function mergePublishedData(publicData) {
     }
   }
   for (const observation of publicData.observations || []) {
-    const attributeKey = observation.attribute_key === 'population'
-      ? 'population_total'
-      : observation.attribute_key;
-    const metric = {
-      ...observation,
-      attribute_key: attributeKey,
-      year: observation.period_start?.slice(0, 4) || null,
-      valid_from: observation.period_start,
-      verified_at: observation.published_at
-    };
+    const metric = normalizePublishedObservation(observation);
     valuesByCode[observation.district_code] = [
       ...(valuesByCode[observation.district_code] || []),
       metric

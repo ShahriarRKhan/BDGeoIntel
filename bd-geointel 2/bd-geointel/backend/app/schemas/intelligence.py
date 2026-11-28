@@ -168,6 +168,12 @@ class ClaimEvidenceCreate(BaseModel):
     sheet_name: str | None = Field(default=None, max_length=256)
     cell_coordinate: str | None = Field(default=None, max_length=32)
 
+    @model_validator(mode="after")
+    def require_quotation_text(self):
+        if not self.quotation.strip():
+            raise ValueError("Evidence quotation cannot be blank.")
+        return self
+
 
 class ClaimSourceCreate(BaseModel):
     title: str | None = Field(default=None, max_length=512)
@@ -201,6 +207,13 @@ class ClaimReviewCreate(BaseModel):
         return self
 
 
+class ClaimEvidenceRead(BaseModel):
+    quotation: str
+    page_number: int | None
+    sheet_name: str | None
+    cell_coordinate: str | None
+
+
 class ClaimRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -217,6 +230,14 @@ class ClaimRead(BaseModel):
     status: str
     created_at: datetime
     submitted_by_id: UUID | None = None
+    district_name: str | None = None
+    attribute_name: str | None = None
+    unit_symbol: str | None = None
+    source_title: str | None = None
+    source_url: str | None = None
+    published_observation_id: UUID | None = None
+    published_observation_status: Literal["published", "superseded", "withdrawn"] | None = None
+    evidence: list[ClaimEvidenceRead] = Field(default_factory=list)
 
 
 class ObservationRead(BaseModel):
@@ -315,6 +336,8 @@ class DistrictContentRevisionCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_event_date(self):
+        if not self.title.strip() or not self.body.strip():
+            raise ValueError("Revised content must include a title and body.")
         if (self.event_date is None) != (self.date_precision is None):
             raise ValueError("Provide both event_date and date_precision, or neither.")
         return self

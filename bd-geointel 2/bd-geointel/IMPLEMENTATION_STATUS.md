@@ -1,6 +1,6 @@
 # BD GeoIntel Implementation Status
 
-Last updated: 2026-11-24
+Last updated: 2026-11-28
 Application root: `bd-geointel 2/bd-geointel`
 
 Status values reflect inspected code and checks actually run. This file is a progress record, not a claim that the application is production-ready.
@@ -25,6 +25,7 @@ Status values reflect inspected code and checks actually run. This file is a pro
 | Phase 3 — private storage and secure uploads | Implemented and verified (local; R2 mocked) | Added local filesystem and S3-compatible R2 adapters, private random object keys, authenticated uploader-scoped batch/list/download routes, 1–10 files per batch, configurable 25 MiB per-file default, MIME/signature/archive checks, SHA-256 deduplication, staged writes with rollback cleanup, DB metadata, queued extraction-job records, and bounded retry state. Compose API upload/list/download was exercised against PostgreSQL and the shared local volume; test account, batch, and object were removed afterward. Live R2 behavior remains unverified. |
 | Phase 4 — parsers, OCR, and extraction workers | Implemented and verified (local and Compose) | Added PDF, DOCX, XLSX, and CSV parsers that preserve document IDs, text, page/block/table/sheet/row/cell positions, and Bangla content. Celery dispatches persisted jobs; the worker tracks processing/completion/failure, reclaims worker-lost deliveries, stores extracted segments, and caps processing at three attempts. Owner-scoped status and extracted-content routes are available. OCR is opt-in and defaults to `ben+eng`; Compose includes Poppler and Tesseract Bengali/English data. Live Compose Bangla CSV processing and real English scanned-PDF OCR passed; Bangla OCR itself was not live-tested. |
 | Frontend admin document workspace | Implemented and verified | Added a role-gated React admin workspace with backend login and server-issued role assignments. FastAPI enforces `Super Admin`, `Data Manager`, `Reviewer`, and `Viewer` permissions; React hides upload/retry controls where the role is insufficient. Live PostgreSQL verification passed for default Viewer rejection and Data Manager upload/extraction. |
+| Admin source-to-district publication lifecycle | Implemented in code; provider/deployment validation pending | Source URL and extracted-document evidence can feed server-side AI drafts with citations. Added reviewer/submitter separation, required numeric evidence/source/year/unit checks, review comments, changes-requested revisions, version history, publication supersession/withdrawal, and public filtering to current published content. Public statistics preserve citation excerpts. Admin reports show upload/file/extraction/content/claim/source status, district coverage, audited actions, date filters, and CSV export. Uploaded batches now create audit records. AI credentials remain backend-only and must be configured; drafts never publish automatically. |
 
 ## Current Map Limitations
 
@@ -39,7 +40,7 @@ Status values reflect inspected code and checks actually run. This file is a pro
 
 | Phase/task | Status | Notes |
 |---|---|---|
-| AI extraction, verification, administrator review, publication, and broader GeoIntel APIs | Not started | Requires subsequent phases and verified sources. |
+| AI source discovery, full extraction-to-review operations, and broader GeoIntel APIs | Partially implemented | Source ingestion, cited AI drafts, independent approval, numeric evidence review, versioned publication/withdrawal, and basic workflow/coverage reports are implemented. Provider configuration and live PostgreSQL migration/deployment validation remain outstanding. Broader GeoIntel APIs and source discovery are not started. |
 | D1 Source inventory/discovery | Not started | Broad candidate-source inventory and ranked data-gap review remain pending. |
 | D2 Source verification/registry | Not started | A Section 5 registry baseline exists, but the D2 phase remains gated on completing and reviewing D1. No district-statistics source has been verified. |
 | D3 Acquisition plan | Not started | Depends on D1 and D2 review. |
@@ -51,6 +52,8 @@ Status values reflect inspected code and checks actually run. This file is a pro
 
 Run from `bd-geointel 2/bd-geointel`:
 
+- Current lifecycle validation: backend `pytest backend/tests -q` — 49 passed; frontend `npm test -- --run` — 19 files and 123 tests passed; `npm run build`, `npm run lint`, backend `compileall`, `git diff --check`, and `alembic heads` passed. Alembic reports `0007_review_lifecycle` as head.
+- The attempted temporary SQLite `alembic upgrade head` cannot run from the repository's migration base: migration `0001_auth_location_groups` executes PostgreSQL-only `CREATE EXTENSION postgis`. The lifecycle migration was therefore not applied to a database in this run; verify it against the configured PostGIS deployment before release. A live AI provider was not configured or tested.
 - `npm test`: 16 test files passed, 113 tests passed, including authenticated WebSocket setup and stale-revision filtering.
 - `npm run build`: passed; existing large-chunk warning remains.
 - `npm run lint`: passed.

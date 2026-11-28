@@ -1,11 +1,12 @@
 from datetime import date, datetime, time, timezone
 import csv
+import json
 from io import StringIO
 from typing import Any
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -36,6 +37,7 @@ from app.models.intelligence import (
     Unit,
     UploadBatch,
     UploadedFile,
+    UploadedFile,
 )
 from app.models.user import User, utc_now
 from app.services.district_content import (
@@ -48,6 +50,7 @@ from app.schemas.intelligence import (
     AttributeDefinitionCreate,
     AttributeDefinitionRead,
     AuditLogRead,
+    ClaimEvidenceRead,
     DistrictContentCitationRead,
     DistrictContentDraftCreate,
     DistrictContentRevisionCreate,
@@ -153,6 +156,59 @@ def _read_content_draft(db: Session, draft: DistrictContentDraft) -> DistrictCon
                 sheet_name=evidence.sheet_name,
             )
             for _citation, evidence, source in rows
+        ],
+    )
+
+
+def _read_claim(db: Session, claim: CandidateClaim) -> ClaimRead:
+    district = db.get(District, claim.district_id) if claim.district_id else None
+    attribute = db.get(AttributeDefinition, claim.attribute_id) if claim.attribute_id else None
+    unit = db.get(Unit, claim.unit_id) if claim.unit_id else None
+    source_id = claim.source_id
+    if source_id is None and claim.file_id:
+        uploaded_file = db.get(UploadedFile, claim.file_id)
+        source_id = uploaded_file.source_id if uploaded_file else None
+    source = db.get(Source, source_id) if source_id else None
+    evidence = db.scalars(
+        select(ClaimEvidence).where(ClaimEvidence.claim_id == claim.id)
+    ).all()
+    observation = db.scalar(
+        select(PublishedObservation)
+        .join(ObservationEvidence, ObservationEvidence.observation_id == PublishedObservation.id)
+        .join(ClaimEvidence, ClaimEvidence.id == ObservationEvidence.evidence_id)
+        .where(ClaimEvidence.claim_id == claim.id)
+        .order_by(PublishedObservation.published_at.desc())
+        .limit(1)
+    )
+    return ClaimRead(
+        id=claim.id,
+        district_id=claim.district_id,
+        attribute_id=claim.attribute_id,
+        source_id=source_id,
+        unit_id=claim.unit_id,
+        value=claim.value,
+        period_start=claim.period_start,
+        period_end=claim.period_end,
+        confidence=claim.confidence,
+        ambiguity_flags=claim.ambiguity_flags,
+        status=claim.status,
+        created_at=claim.created_at,
+        submitted_by_id=claim.submitted_by_id,
+        district_name=district.name if district else None,
+        attribute_name=attribute.name if attribute else None,
+        unit_symbol=unit.symbol if unit else None,
+        source_title=source.title if source else None,
+        source_url=source.url if source else None,
+        published_observation_id=observation.id if observation else None,
+        published_observation_status=observation.status if observation else None,
+        evidence=[
+            ClaimEvidenceRead(
+                quotation=item.quotation,
+                page_number=item.page_number,
+                sheet_name=item.sheet_name,
+                cell_coordinate=item.cell_coordinate,
+            )
+            for item in evidence
         ],
     )
 
@@ -376,7 +432,7 @@ def create_claim(
     payload: DistrictClaimCreate,
     db: DbSession,
     manager: Annotated[User, require_roles("Super Admin", "Data Manager")],
-) -> CandidateClaim:
+) -> ClaimRead:
     district = db.get(District, payload.district_id)
     if district is None:
         raise HTTPException(status_code=404, detail="District is unavailable.")
@@ -487,7 +543,7 @@ def create_claim(
     )
     db.commit()
     db.refresh(claim)
-    return claim
+    return _read_claim(db, claim)
 
 
 @router.get("/claims", response_model=list[ClaimRead])
@@ -495,13 +551,13 @@ def list_claims(
     db: DbSession,
     _reviewer: Annotated[User, require_roles("Super Admin", "Data Manager", "Reviewer")],
     status_filter: str | None = None,
-) -> list[CandidateClaim]:
+) -> list[ClaimRead]:
     query = select(CandidateClaim).order_by(CandidateClaim.created_at.desc())
     if status_filter:
         if status_filter not in {"pending", "verified", "rejected", "published"}:
             raise HTTPException(status_code=422, detail="Invalid claim status.")
         query = query.where(CandidateClaim.status == status_filter)
-    return list(db.scalars(query.limit(500)))
+    return [_read_claim(db, claim) for claim in db.scalars(query.limit(500)).all()]
 
 
 @router.post("/claims/{claim_id}/review", response_model=ClaimRead)
@@ -510,14 +566,20 @@ def review_claim(
     payload: ClaimReviewCreate,
     db: DbSession,
     reviewer: Annotated[User, require_roles("Super Admin", "Reviewer")],
-) -> CandidateClaim:
-    claim = db.get(CandidateClaim, claim_id)
+) -> ClaimRead:
+    claim = db.scalar(
+        select(CandidateClaim)
+        .where(CandidateClaim.id == claim_id)
+        .with_for_update()
+    )
     if claim is None:
         raise HTTPException(status_code=404, detail="Claim is unavailable.")
     if claim.status in {"published", "rejected"}:
         raise HTTPException(status_code=409, detail="This claim has already been finalized.")
     if claim.submitted_by_id == reviewer.id:
         raise HTTPException(status_code=403, detail="You cannot review your own statistic submission.")
+    if claim.district_id is None:
+        raise HTTPException(status_code=409, detail="Resolve the candidate district before review.")
 
     if payload.action == "rejected":
         if not (payload.notes or "").strip():
@@ -531,6 +593,11 @@ def review_claim(
         ))
         details = {"action": "rejected", "notes": payload.notes}
     else:
+        db.scalar(
+            select(District.id)
+            .where(District.id == claim.district_id)
+            .with_for_update()
+        )
         attribute = db.get(AttributeDefinition, claim.attribute_id)
         if attribute is None:
             raise HTTPException(status_code=409, detail="Claim attribute is unavailable.")
@@ -565,6 +632,7 @@ def review_claim(
                 PublishedObservation.period_start == claim.period_start,
                 PublishedObservation.period_end == claim.period_end,
                 PublishedObservation.status == "published",
+                PublishedObservation.id != observation.id,
             )
             .order_by(PublishedObservation.published_at.desc())
             .with_for_update()
@@ -599,7 +667,7 @@ def review_claim(
     )
     db.commit()
     db.refresh(claim)
-    return claim
+    return _read_claim(db, claim)
 
 
 @router.post(
@@ -648,6 +716,11 @@ def create_district_content_draft(
     except AiGenerationError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
+    db.scalar(
+        select(District.id)
+        .where(District.id == district.id)
+        .with_for_update()
+    )
     evidence_by_id = {item.id: item for item, _source in evidence_rows}
     previous_version = db.scalar(
         select(DistrictContentDraft)
@@ -822,8 +895,18 @@ def revise_district_content_draft(
     if original.status != "changes_requested":
         raise HTTPException(status_code=409, detail="Only drafts returned for changes can be revised.")
 
+    db.scalar(
+        select(District.id)
+        .where(District.id == original.district_id)
+        .with_for_update()
+    )
     evidence_rows = db.scalars(
-        select(SourceEvidence).where(SourceEvidence.id.in_(payload.evidence_ids))
+        select(SourceEvidence)
+        .join(DistrictContentCitation, DistrictContentCitation.evidence_id == SourceEvidence.id)
+        .where(
+            DistrictContentCitation.content_id == original.id,
+            SourceEvidence.id.in_(payload.evidence_ids),
+        )
     ).all()
     evidence_by_id = {item.id: item for item in evidence_rows}
     if len(evidence_by_id) != len(set(payload.evidence_ids)):
@@ -1125,26 +1208,33 @@ def _workflow_report(db: Session, since: date | None, until: date | None) -> dic
         )
     if until:
         audit_query = audit_query.where(
-            AuditLog.created_at < datetime.combine(until, time.max, tzinfo=timezone.utc)
+            AuditLog.created_at <= datetime.combine(until, time.max, tzinfo=timezone.utc)
         )
     audits = db.scalars(audit_query.limit(5000)).all()
 
-    def counts(model, column):
-        return {
-            str(key): int(total)
-            for key, total in db.execute(
-                select(column, func.count()).select_from(model).group_by(column)
-            ).all()
-        }
+    def counts(model, column, created_column):
+        query = select(column, func.count()).select_from(model)
+        if since:
+            query = query.where(
+                created_column >= datetime.combine(since, time.min, tzinfo=timezone.utc)
+            )
+        if until:
+            query = query.where(
+                created_column <= datetime.combine(until, time.max, tzinfo=timezone.utc)
+            )
+        return {str(key): int(total) for key, total in db.execute(query.group_by(column)).all()}
 
     return {
         "generated_at": utc_now().isoformat(),
         "period": {"since": since.isoformat() if since else None, "until": until.isoformat() if until else None},
-        "uploads_by_status": counts(UploadBatch, UploadBatch.status),
-        "extraction_jobs_by_status": counts(ExtractionJob, ExtractionJob.status),
-        "claims_by_status": counts(CandidateClaim, CandidateClaim.status),
-        "district_content_by_status": counts(DistrictContentDraft, DistrictContentDraft.status),
-        "sources_by_tier": counts(Source, Source.source_tier),
+        "uploads_by_status": counts(UploadBatch, UploadBatch.status, UploadBatch.created_at),
+        "files_by_status": counts(UploadedFile, UploadedFile.status, UploadedFile.created_at),
+        "extraction_jobs_by_status": counts(ExtractionJob, ExtractionJob.status, ExtractionJob.created_at),
+        "claims_by_status": counts(CandidateClaim, CandidateClaim.status, CandidateClaim.created_at),
+        "district_content_by_status": counts(
+            DistrictContentDraft, DistrictContentDraft.status, DistrictContentDraft.created_at
+        ),
+        "sources_by_tier": counts(Source, Source.source_tier, Source.created_at),
         "events": [
             {
                 "action": item.action,
@@ -1201,7 +1291,7 @@ def download_workflow_report(
             event["target_id"],
             event["actor_id"],
             event["created_at"],
-            str(event["details"]),
+            json.dumps(event["details"], ensure_ascii=False, sort_keys=True),
         ])
     output.seek(0)
     return StreamingResponse(

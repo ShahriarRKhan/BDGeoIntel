@@ -23,6 +23,7 @@ from app.core.database import Base
 from app.core.config import Settings
 from app.core.security import decode_access_token
 from app.models.intelligence import (
+    AuditLog,
     AttributeDefinition,
     ExtractionJob,
     ExtractedContent,
@@ -603,6 +604,19 @@ def test_upload_batch_stores_private_objects_and_authorizes_download(
     assert uploaded_file["status"] == "uploaded"
     assert "storage_key" not in uploaded_file
     assert uploaded_file["jobs"][0]["status"] == "queued"
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+    try:
+        upload_audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.target_id == UUID(batch["id"]),
+                AuditLog.action == "upload.batch_created",
+            )
+        )
+        assert upload_audit is not None
+        assert upload_audit.details["file_count"] == 1
+    finally:
+        db_generator.close()
 
     downloaded = client.get(
         f"/api/v1/uploads/files/{uploaded_file['id']}/download",
@@ -816,6 +830,18 @@ def test_upload_dispatch_failure_is_visible_and_retryable(
     assert response.json()["status"] == "failed"
     assert response.json()["files"][0]["jobs"][0]["status"] == "failed"
     assert "Could not queue" in response.json()["files"][0]["jobs"][0]["error_message"]
+    job_id = UUID(response.json()["files"][0]["jobs"][0]["id"])
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+    try:
+        assert db.scalar(
+            select(AuditLog).where(
+                AuditLog.target_id == job_id,
+                AuditLog.action == "extraction.dispatch_failed",
+            )
+        ) is not None
+    finally:
+        db_generator.close()
 
 
 def test_upload_dispatches_only_after_the_job_is_persisted(
