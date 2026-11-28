@@ -4,6 +4,8 @@ import {
   formatMetricValue,
   getMetricValue,
   getQuantileColor,
+  getDistrictLayerStyle,
+  getMapTileFailureMessage,
   calculateRank,
   findConflict,
   parseZillaMapUrl,
@@ -27,6 +29,41 @@ describe('district map metric helpers', () => {
 
     expect(getQuantileColor(null, scale)).toBe('#64748b');
     expect(formatMetricValue(null, { unit: 'people' })).toBe('Data not available');
+  });
+
+  it('keeps districts neutral without verified data and exposes the selected district', () => {
+    const scale = createQuantileScale([]);
+    const unavailable = getDistrictLayerStyle({
+      isSelected: false,
+      hasSelection: false,
+      isDimmed: false,
+      value: null,
+      scale
+    });
+
+    const selected = getDistrictLayerStyle({
+      isSelected: true,
+      hasSelection: true,
+      isDimmed: false,
+      value: null,
+      scale
+    });
+    const neighboring = getDistrictLayerStyle({
+      isSelected: false,
+      hasSelection: true,
+      isDimmed: false,
+      value: null,
+      scale
+    });
+
+    expect(unavailable).toMatchObject({ fillColor: '#9ca3af', fillOpacity: 0.55 });
+    expect(selected).toMatchObject({ fillOpacity: 0, color: '#111827' });
+    expect(neighboring).toMatchObject({ fillColor: '#9ca3af', fillOpacity: 0.62, color: '#111827' });
+  });
+
+  it('surfaces a clear OpenStreetMap tile loading failure', () => {
+    expect(getMapTileFailureMessage(false)).toBe('');
+    expect(getMapTileFailureMessage(true)).toContain('tile.openstreetmap.org');
   });
 
   it('reads only numeric metric values and formats with the declared unit', () => {

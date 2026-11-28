@@ -3,5 +3,11 @@ dist/
 .env*
 !.env.example
 !.env.*.example
+!backend/.env.example
+backend/.venv/
+backend/storage/
+storage/
+__pycache__/
+*.py[cod]
 .DS_Store
 __MACOSX/

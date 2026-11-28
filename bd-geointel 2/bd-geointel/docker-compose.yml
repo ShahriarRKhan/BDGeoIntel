@@ -1,0 +1,94 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: geointel
+      POSTGRES_USER: geointel
+      POSTGRES_PASSWORD: ${GEOINTEL_DB_PASSWORD:-geointel}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geointel -d geointel"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed_geography && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://geointel:${GEOINTEL_DB_PASSWORD:-geointel}@postgres:5432/geointel
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
+      ENVIRONMENT: ${GEOINTEL_ENVIRONMENT:-development}
+      JWT_SECRET: ${GEOINTEL_JWT_SECRET:-local-development-only-secret-change-before-deploy}
+      INITIAL_SUPER_ADMIN_EMAILS: ${GEOINTEL_INITIAL_SUPER_ADMIN_EMAILS:-}
+      GEOINTEL_GEOGRAPHY_SEED_PATH: /app/data/bangladeshDistrictBoundaries.json
+      STORAGE_BACKEND: ${GEOINTEL_STORAGE_BACKEND:-local}
+      STORAGE_ROOT: /app/storage
+      MAX_UPLOAD_FILE_BYTES: ${GEOINTEL_MAX_UPLOAD_FILE_BYTES:-26214400}
+      OCR_ENABLED: ${GEOINTEL_OCR_ENABLED:-false}
+      OCR_LANGUAGES: ${GEOINTEL_OCR_LANGUAGES:-ben+eng}
+      R2_ENDPOINT_URL: ${GEOINTEL_R2_ENDPOINT_URL:-}
+      R2_BUCKET: ${GEOINTEL_R2_BUCKET:-}
+      R2_REGION: ${GEOINTEL_R2_REGION:-auto}
+      R2_ACCESS_KEY_ID: ${GEOINTEL_R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${GEOINTEL_R2_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ./src/data/bangladeshDistrictBoundaries.json:/app/data/bangladeshDistrictBoundaries.json:ro
+      - uploads_data:/app/storage
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  worker:
+    build:
+      context: ./backend
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--beat", "--schedule", "/tmp/celerybeat-schedule", "--loglevel=info"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://geointel:${GEOINTEL_DB_PASSWORD:-geointel}@postgres:5432/geointel
+      REDIS_URL: redis://redis:6379/0
+      INITIAL_SUPER_ADMIN_EMAILS: ${GEOINTEL_INITIAL_SUPER_ADMIN_EMAILS:-}
+      STORAGE_BACKEND: ${GEOINTEL_STORAGE_BACKEND:-local}
+      STORAGE_ROOT: /app/storage
+      MAX_UPLOAD_FILE_BYTES: ${GEOINTEL_MAX_UPLOAD_FILE_BYTES:-26214400}
+      OCR_ENABLED: ${GEOINTEL_OCR_ENABLED:-false}
+      OCR_LANGUAGES: ${GEOINTEL_OCR_LANGUAGES:-ben+eng}
+      R2_ENDPOINT_URL: ${GEOINTEL_R2_ENDPOINT_URL:-}
+      R2_BUCKET: ${GEOINTEL_R2_BUCKET:-}
+      R2_REGION: ${GEOINTEL_R2_REGION:-auto}
+      R2_ACCESS_KEY_ID: ${GEOINTEL_R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${GEOINTEL_R2_SECRET_ACCESS_KEY:-}
+    volumes:
+      - uploads_data:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  uploads_data:

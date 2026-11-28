@@ -5,17 +5,30 @@ import AiChatPanel from './components/AiChatPanel';
 import ComparisonModal from './components/ComparisonModal';
 import DistrictMap from './components/DistrictMap';
 import DistrictProfile from './components/DistrictProfile';
+import LocationSharingPanel from './components/LocationSharingPanel';
 import MapView from './components/MapView';
 import Navbar from './components/Navbar';
 import PresentationPortal, { PrototypeLogin } from './components/PresentationPortal';
 import { DISTRICTS_DATA } from './data/districtsData';
 import { useGeolocationTracking } from './hooks/useGeolocationTracking';
+import {
+  getLocationUser,
+  LOCATION_ACCESS_TOKEN_KEY,
+  setLocationSharing
+} from './lib/locationGroupsApi';
+import { listPublishedObservations } from './lib/intelligenceApi';
+const ADMIN_ROLES = new Set(['Super Admin', 'Data Manager', 'Reviewer']);
+const getFrontendRole = (account) =>
+  account.roles?.some((role) => ADMIN_ROLES.has(role)) ? 'admin' : 'viewer';
 
 const GoogleMapView = lazy(() => import('./components/GoogleMapView'));
 const ZillaKnowledgeMap = lazy(() => import('./features/district-map/DistrictMap'));
 
 export default function App() {
   const [sessionUser, setSessionUser] = useState(null);
+  const [accessToken, setAccessToken] = useState(() =>
+    sessionStorage.getItem(LOCATION_ACCESS_TOKEN_KEY) || ''
+  );
   const [districts, setDistricts] = useState(DISTRICTS_DATA);
   const [selectedDistrict, setSelectedDistrict] = useState(null);
   const [highlightedIds, setHighlightedIds] = useState([]);
@@ -26,6 +39,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('ai');
   const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isLocationSharingOpen, setIsLocationSharingOpen] = useState(false);
+  const [locationGroup, setLocationGroup] = useState(null);
+  const [locationSharingUser, setLocationSharingUser] = useState(null);
+  const [locationSharingNotice, setLocationSharingNotice] = useState('');
   const [aiPromptToTrigger, setAiPromptToTrigger] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [activeView, setActiveView] = useState(() => {
@@ -37,6 +54,86 @@ export default function App() {
   });
   const promptRequestId = useRef(0);
   const liveLocation = useGeolocationTracking();
+
+  useEffect(() => {
+    if (!accessToken || sessionUser) return undefined;
+    let active = true;
+    getLocationUser(accessToken)
+      .then((account) => {
+        if (!active) return;
+        setSessionUser({
+          id: account.id,
+          email: account.email,
+          name: account.display_name,
+          roles: account.roles || [],
+          role: getFrontendRole(account)
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        sessionStorage.removeItem(LOCATION_ACCESS_TOKEN_KEY);
+        setAccessToken('');
+      });
+    return () => { active = false; };
+  }, [accessToken, sessionUser]);
+
+  useEffect(() => {
+    let active = true;
+    listPublishedObservations()
+      .then((observations) => {
+        if (!active) return;
+        const latestByDistrictAndAttribute = new Map();
+        observations.forEach((observation) => {
+          const key = `${observation.district_code}:${observation.attribute_key}`;
+          if (!latestByDistrictAndAttribute.has(key)) {
+            latestByDistrictAndAttribute.set(key, observation);
+          }
+        });
+        setDistricts((current) => current.map((district) => {
+          const normalize = (value) => value.normalize('NFC').toLowerCase();
+          const candidates = [district.id, district.name, district.bnName, ...(district.aliases || [])]
+            .map(normalize);
+          let updated = { ...district };
+          latestByDistrictAndAttribute.forEach((observation) => {
+            if (!candidates.includes(normalize(observation.district_name))) return;
+            const attributeKey = observation.attribute_key;
+            if (attributeKey === 'population') updated.population = observation.value;
+            if (attributeKey === 'literacy_rate') updated.literacyRate = observation.value;
+            if (attributeKey === 'area_km2') updated.areaKm2 = observation.value;
+            if (attributeKey === 'population_density') updated.densityKm2 = observation.value;
+            if (attributeKey === 'upazilas_count') updated.upazilasCount = observation.value;
+          });
+          return updated;
+        }));
+      })
+      .catch(() => {
+        // Published observations are optional until the backend is running.
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (activeView === 'dashboard' || !locationGroup || !locationSharingUser) return undefined;
+    const member = locationGroup.members.find(
+      (candidate) => candidate.user_id === locationSharingUser.id
+    );
+    const token = sessionStorage.getItem(LOCATION_ACCESS_TOKEN_KEY);
+    if (!member?.sharing || !token) return undefined;
+
+    let active = true;
+    setLocationSharing(token, locationGroup.id, false)
+      .then((updatedGroup) => {
+        if (!active) return;
+        setLocationGroup(updatedGroup);
+        setLocationSharingNotice('Location sharing was stopped when you left the district dashboard.');
+      })
+      .catch((stopError) => {
+        if (active) {
+          setLocationSharingNotice(`Could not stop location sharing: ${stopError.message}`);
+        }
+      });
+    return () => { active = false; };
+  }, [activeView, locationGroup, locationSharingUser]);
 
   useEffect(() => {
     const handleZillaNavigation = () => {
@@ -159,40 +256,92 @@ export default function App() {
   if (!sessionUser) {
     return (
       <PrototypeLogin
-        onLogin={setSessionUser}
+        onLogin={(account) => {
+          setAccessToken(sessionStorage.getItem(LOCATION_ACCESS_TOKEN_KEY) || '');
+          setSessionUser(account);
+        }}
       />
     );
   }
 
   if (activeView === 'admin' && sessionUser.role === 'admin') {
     return (
-      <AdminDashboard
-        districts={districts}
-        onSaveDistrict={handleSaveDistrict}
-        isEditorOpen={isAdminOpen}
-        onOpenEditor={() => setIsAdminOpen(true)}
-        onCloseEditor={() => setIsAdminOpen(false)}
-        onBack={() => setActiveView('presentation')}
-      />
+      <>
+        <AdminDashboard
+          districts={districts}
+          onSaveDistrict={handleSaveDistrict}
+          isEditorOpen={isAdminOpen}
+          onOpenEditor={() => setIsAdminOpen(true)}
+          onCloseEditor={() => setIsAdminOpen(false)}
+          onBack={() => setActiveView('presentation')}
+          onOpenLocation={() => setIsLocationSharingOpen(true)}
+          accessToken={accessToken}
+          account={sessionUser}
+          onTokenChange={(token) => {
+            if (token) sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, token);
+            else sessionStorage.removeItem(LOCATION_ACCESS_TOKEN_KEY);
+            setAccessToken(token || '');
+          }}
+          onAccountChange={(account) => setSessionUser(account)}
+        />
+        <LocationSharingPanel
+          open={isLocationSharingOpen}
+          onClose={() => setIsLocationSharingOpen(false)}
+          group={locationGroup}
+          memberName={sessionUser.name}
+          currentLocation={liveLocation.position}
+          locationStatus={liveLocation.status}
+          isLocationTracking={liveLocation.isTracking}
+          isGeolocationSupported={liveLocation.isSupported}
+          onStartLocationTracking={liveLocation.startTracking}
+          onStopLocationTracking={liveLocation.stopTracking}
+          onGroupChange={setLocationGroup}
+          onUserChange={setLocationSharingUser}
+          externalNotice={locationSharingNotice}
+        />
+      </>
     );
   }
 
   if (activeView === 'presentation') {
     return (
-      <PresentationPortal
-        districts={districts}
-        presenterName={sessionUser.name}
-        userRole={sessionUser.role}
-        onOpenPage={handleOpenPortalPage}
-        onSelectDistrict={(district) => {
-          handleSelectDistrict(district);
-          setActiveView('dashboard');
-        }}
-        onSignOut={() => {
-          setActiveView('presentation');
-          setSessionUser(null);
-        }}
-      />
+      <>
+        <PresentationPortal
+          districts={districts}
+          presenterName={sessionUser.name}
+          userRole={sessionUser.role}
+          onOpenPage={handleOpenPortalPage}
+          onOpenAdmin={handleOpenAdmin}
+          onOpenLocation={() => setIsLocationSharingOpen(true)}
+          onSelectDistrict={(district) => {
+            handleSelectDistrict(district);
+            setActiveView('dashboard');
+          }}
+          onSignOut={() => {
+            setActiveView('presentation');
+            sessionStorage.removeItem(LOCATION_ACCESS_TOKEN_KEY);
+            sessionStorage.removeItem('bd-geointel-active-location-group-v1');
+            setAccessToken('');
+            liveLocation.stopTracking();
+            setSessionUser(null);
+          }}
+        />
+        <LocationSharingPanel
+          open={isLocationSharingOpen}
+          onClose={() => setIsLocationSharingOpen(false)}
+          group={locationGroup}
+          memberName={sessionUser.name}
+          currentLocation={liveLocation.position}
+          locationStatus={liveLocation.status}
+          isLocationTracking={liveLocation.isTracking}
+          isGeolocationSupported={liveLocation.isSupported}
+          onStartLocationTracking={liveLocation.startTracking}
+          onStopLocationTracking={liveLocation.stopTracking}
+          onGroupChange={setLocationGroup}
+          onUserChange={setLocationSharingUser}
+          externalNotice={locationSharingNotice}
+        />
+      </>
     );
   }
 
@@ -200,6 +349,30 @@ export default function App() {
     return (
       <div className="relative h-screen w-screen">
         <DistrictMap />
+        <button
+          type="button"
+          onClick={() => setIsLocationSharingOpen(true)}
+          aria-label="Open live location sharing"
+          title="Live location sharing"
+          className="absolute bottom-20 right-4 z-[1100] grid h-11 w-11 place-items-center rounded-full border border-cyan-400/50 bg-slate-950/95 text-cyan-300 shadow-xl hover:bg-slate-800"
+        >
+          <MapPin className="h-5 w-5" />
+        </button>
+        <LocationSharingPanel
+          open={isLocationSharingOpen}
+          onClose={() => setIsLocationSharingOpen(false)}
+          group={locationGroup}
+          memberName={sessionUser.name}
+          currentLocation={liveLocation.position}
+          locationStatus={liveLocation.status}
+          isLocationTracking={liveLocation.isTracking}
+          isGeolocationSupported={liveLocation.isSupported}
+          onStartLocationTracking={liveLocation.startTracking}
+          onStopLocationTracking={liveLocation.stopTracking}
+          onGroupChange={setLocationGroup}
+          onUserChange={setLocationSharingUser}
+          externalNotice={locationSharingNotice}
+        />
         <button
           type="button"
           onClick={handleReturnToDashboard}
@@ -221,7 +394,25 @@ export default function App() {
           Loading district intelligence map…
         </div>
       }>
-        <ZillaKnowledgeMap onBackToDashboard={handleReturnToDashboard} />
+        <ZillaKnowledgeMap
+          onBackToDashboard={handleReturnToDashboard}
+          onOpenLocation={() => setIsLocationSharingOpen(true)}
+        />
+        <LocationSharingPanel
+          open={isLocationSharingOpen}
+          onClose={() => setIsLocationSharingOpen(false)}
+          group={locationGroup}
+          memberName={sessionUser.name}
+          currentLocation={liveLocation.position}
+          locationStatus={liveLocation.status}
+          isLocationTracking={liveLocation.isTracking}
+          isGeolocationSupported={liveLocation.isSupported}
+          onStartLocationTracking={liveLocation.startTracking}
+          onStopLocationTracking={liveLocation.stopTracking}
+          onGroupChange={setLocationGroup}
+          onUserChange={setLocationSharingUser}
+          externalNotice={locationSharingNotice}
+        />
       </Suspense>
     );
   }
@@ -233,7 +424,25 @@ export default function App() {
           Loading Google map view…
         </div>
       }>
-        <GoogleMapView onBack={() => setActiveView('presentation')} />
+        <GoogleMapView
+          onBack={() => setActiveView('presentation')}
+          onOpenLocation={() => setIsLocationSharingOpen(true)}
+        />
+        <LocationSharingPanel
+          open={isLocationSharingOpen}
+          onClose={() => setIsLocationSharingOpen(false)}
+          group={locationGroup}
+          memberName={sessionUser.name}
+          currentLocation={liveLocation.position}
+          locationStatus={liveLocation.status}
+          isLocationTracking={liveLocation.isTracking}
+          isGeolocationSupported={liveLocation.isSupported}
+          onStartLocationTracking={liveLocation.startTracking}
+          onStopLocationTracking={liveLocation.stopTracking}
+          onGroupChange={setLocationGroup}
+          onUserChange={setLocationSharingUser}
+          externalNotice={locationSharingNotice}
+        />
       </Suspense>
     );
   }
@@ -277,6 +486,9 @@ export default function App() {
             isGeolocationSupported={liveLocation.isSupported}
             onStartLocationTracking={liveLocation.startTracking}
             onStopLocationTracking={liveLocation.stopTracking}
+            locationGroup={locationGroup}
+            locationUserId={locationSharingUser?.id}
+            onOpenSharing={() => setIsLocationSharingOpen(true)}
           />
 
           {filteredDistricts.length === 0 && (
@@ -370,6 +582,21 @@ export default function App() {
         onClose={() => setIsCompareOpen(false)}
         allDistricts={districts}
         initialDistrict={selectedDistrict}
+      />
+      <LocationSharingPanel
+        open={isLocationSharingOpen}
+        onClose={() => setIsLocationSharingOpen(false)}
+        group={locationGroup}
+        memberName={sessionUser.name}
+        currentLocation={liveLocation.position}
+        locationStatus={liveLocation.status}
+        isLocationTracking={liveLocation.isTracking}
+        isGeolocationSupported={liveLocation.isSupported}
+        onStartLocationTracking={liveLocation.startTracking}
+        onStopLocationTracking={liveLocation.stopTracking}
+        onGroupChange={setLocationGroup}
+        onUserChange={setLocationSharingUser}
+        externalNotice={locationSharingNotice}
       />
     </div>
   );

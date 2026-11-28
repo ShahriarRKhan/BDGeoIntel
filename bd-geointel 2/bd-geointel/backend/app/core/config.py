@@ -1,0 +1,83 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "BD GeoIntel API"
+    environment: str = "development"
+    database_url: str = (
+        "postgresql+psycopg://geointel:geointel@localhost:5432/geointel"
+    )
+    redis_url: str = "redis://localhost:6379/0"
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    jwt_secret: str = "local-development-only-secret-change-before-deploy"
+    access_token_minutes: int = 30
+    max_upload_file_bytes: int = 25 * 1024 * 1024
+    storage_backend: Literal["local", "r2"] = "local"
+    storage_root: Path = Path("./storage")
+    ocr_enabled: bool = False
+    ocr_languages: str = "ben+eng"
+    initial_super_admin_emails: str = ""
+    ai_base_url: str | None = None
+    ai_api_key: SecretStr | None = None
+    ai_model: str | None = None
+    r2_endpoint_url: str | None = None
+    r2_bucket: str | None = None
+    r2_region: str = "auto"
+    r2_access_key_id: SecretStr | None = None
+    r2_secret_access_key: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def require_production_secret(self):
+        if self.max_upload_file_bytes <= 0:
+            raise ValueError("MAX_UPLOAD_FILE_BYTES must be positive.")
+        if self.environment == "production" and len(self.jwt_secret) < 32:
+            raise ValueError("JWT_SECRET must be at least 32 characters in production.")
+        if self.environment == "production" and self.jwt_secret.startswith(
+            "local-development-only"
+        ):
+            raise ValueError("Set a unique JWT_SECRET in production.")
+        if self.environment == "production" and make_url(
+            self.database_url
+        ).password == "geointel":
+            raise ValueError("Set a non-default database password in production.")
+        if self.storage_backend == "r2":
+            required_values = {
+                "R2_ENDPOINT_URL": self.r2_endpoint_url,
+                "R2_BUCKET": self.r2_bucket,
+                "R2_ACCESS_KEY_ID": (
+                    self.r2_access_key_id.get_secret_value()
+                    if self.r2_access_key_id
+                    else None
+                ),
+                "R2_SECRET_ACCESS_KEY": (
+                    self.r2_secret_access_key.get_secret_value()
+                    if self.r2_secret_access_key
+                    else None
+                ),
+            }
+            missing_values = [
+                name for name, value in required_values.items()
+                if not value or not value.strip()
+            ]
+            if missing_values:
+                raise ValueError(
+                    "R2 storage requires: " + ", ".join(missing_values) + "."
+                )
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

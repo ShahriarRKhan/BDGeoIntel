@@ -1,13 +1,21 @@
 import { ArrowLeft, Database, FileText, Shield, Users } from 'lucide-react';
+import { LocateFixed } from 'lucide-react';
 import AdminModal from './AdminModal';
+import AdminDocumentWorkspace from './AdminDocumentWorkspace';
+import AdminUserManagement from './AdminUserManagement';
+import DistrictContentWorkspace from './DistrictContentWorkspace';
 
 export default function AdminDashboard({
   districts,
-  onSaveDistrict,
   onOpenEditor,
   onCloseEditor,
   isEditorOpen,
-  onBack
+  onBack,
+  onOpenLocation,
+  accessToken,
+  account,
+  onTokenChange,
+  onAccountChange
 }) {
   return (
     <main className="min-h-dvh bg-slate-950 px-4 py-6 text-slate-100 sm:px-8">
@@ -30,16 +38,27 @@ export default function AdminDashboard({
             <ArrowLeft className="h-4 w-4" />
             Back to explorer
           </button>
+          {onOpenLocation && (
+            <button
+              type="button"
+              onClick={onOpenLocation}
+              aria-label="Open live location sharing"
+              title="Live location sharing"
+              className="grid h-11 w-11 place-items-center rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-cyan-300 transition hover:bg-cyan-500/20"
+            >
+              <LocateFixed className="h-5 w-5" />
+            </button>
+          )}
         </header>
 
         <div className="mt-6 rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 text-sm leading-6 text-amber-100">
-          This is a frontend prototype. The role is held in browser memory only; there is no server-side authentication or authorization.
+          Admin navigation is selected from backend-issued role assignments. FastAPI enforces document permissions; the frontend only presents controls available to the signed-in role.
         </div>
 
         <section className="mt-6 grid gap-4 sm:grid-cols-3">
           {[
             { label: 'District records', value: districts.length, icon: Database },
-            { label: 'Knowledge documents', value: 'Demo only', icon: FileText },
+            { label: 'Knowledge documents', value: 'Backend connected', icon: FileText },
             { label: 'User management', value: 'Not connected', icon: Users }
           ].map(({ label, value, icon: Icon }) => (
             <div key={label} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
@@ -49,6 +68,21 @@ export default function AdminDashboard({
             </div>
           ))}
         </section>
+
+        <div className="mt-6">
+          <AdminDocumentWorkspace
+            accessToken={accessToken}
+            account={account}
+            onTokenChange={onTokenChange}
+            onAccountChange={onAccountChange}
+          />
+        </div>
+
+        <div className="mt-6">
+          <DistrictContentWorkspace accessToken={accessToken} account={account} />
+        </div>
+
+        <AdminUserManagement accessToken={accessToken} account={account} />
 
         <section className="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -71,7 +105,8 @@ export default function AdminDashboard({
         isOpen={isEditorOpen}
         onClose={onCloseEditor}
         districts={districts}
-        onSaveDistrict={onSaveDistrict}
+        accessToken={accessToken}
+        account={account}
       />
     </main>
   );

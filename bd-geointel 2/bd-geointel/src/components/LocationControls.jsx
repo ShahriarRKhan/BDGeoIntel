@@ -1,4 +1,4 @@
-import { CircleStop, LocateFixed, MapPin } from 'lucide-react';
+import { CircleStop, LocateFixed, MapPin, Users } from 'lucide-react';
 import { useMap } from 'react-leaflet';
 
 const STATUS_LABELS = {
@@ -16,7 +16,8 @@ export default function LocationControls({
   error,
   isSupported,
   onStartTracking,
-  onStopTracking
+  onStopTracking,
+  onOpenSharing
 }) {
   const map = useMap();
 
@@ -74,6 +75,14 @@ export default function LocationControls({
           className="rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-2 font-medium text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Recenter on Me
+        </button>
+        <button
+          type="button"
+          onClick={onOpenSharing}
+          className="flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/15 px-2.5 py-2 font-medium text-violet-100 hover:bg-violet-500/25"
+        >
+          <Users className="h-3.5 w-3.5" />
+          Group sharing
         </button>
       </div>
     </section>

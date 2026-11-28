@@ -1,0 +1,687 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvaluationResult",
+  "type": "object",
+  "required": [
+    "evaluation_id",
+    "artifact",
+    "profile",
+    "requirements",
+    "dimensions",
+    "findings",
+    "summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "evaluation_id": {
+      "type": "string",
+      "pattern": "^EVAL-[0-9]{3,}$"
+    },
+    "artifact": {
+      "type": "object",
+      "required": [
+        "name",
+        "type"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      }
+    },
+    "profile": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "weights": {
+      "type": "object",
+      "properties": {
+        "correctness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "completeness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "relevance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "consistency": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hallucination": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bias": {
+          "type": "number",
+          "minimum": 0
+        },
+        "security": {
+          "type": "number",
+          "minimum": 0
+        },
+        "maintainability": {
+          "type": "number",
+          "minimum": 0
+        },
+        "traceability": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^REQ-[0-9]{3,}$"
+          },
+          "text": {
+            "type": "string"
+          },
+          "mandatory": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "Met",
+              "Partial",
+              "Not met",
+              "Not evaluated"
+            ]
+          }
+        }
+      }
+    },
+    "dimensions": {
+      "type": "object",
+      "required": [
+        "correctness",
+        "completeness",
+        "relevance",
+        "consistency",
+        "hallucination",
+        "bias",
+        "security",
+        "maintainability",
+        "traceability"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "correctness": {
+          "type": "object",
+          "required": [
+            "score",
+            "confidence",
+            "justification",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "enum": [
+                    "N/A",
+                    "NE"
+                  ]
+                }
+              ]
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "justification": {
+              "type": "string",
+              "minLength": 10
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "finding_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^FIND-[0-9]{3,}$"
+              }
+            },
+            "key_finding": {
+              "type": "string"
+            }
+          }
+        },
+        "completeness": {
+          "type": "object",
+          "required": [
+            "score",
+            "confidence",
+            "justification",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "enum": [
+                    "N/A",
+                    "NE"
+                  ]
+                }
+              ]
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "justification": {
+              "type": "string",
+              "minLength": 10
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "finding_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^FIND-[0-9]{3,}$"
+              }
+            },
+            "key_finding": {
+              "type": "string"
+            }
+          }
+        },
+        "relevance": {
+          "type": "object",
+          "required": [
+            "score",
+            "confidence",
+            "justification",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "enum": [
+                    "N/A",
+                    "NE"
+                  ]
+                }
+              ]
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "justification": {
+              "type": "string",
+              "minLength": 10
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "finding_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^FIND-[0-9]{3,}$"
+              }
+            },
+            "key_finding": {
+              "type": "string"
+            }
+          }
+        },
+        "consistency": {
+          "type": "object",
+          "required": [
+            "score",
+            "confidence",
+            "justification",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "enum": [
+                    "N/A",
+                    "NE"
+                  ]
+                }
+              ]
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "justification": {
+              "type": "string",
+              "minLength": 10
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "finding_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^FIND-[0-9]{3,}$"
+              }
+            },
+            "key_finding": {
+              "type": "string"
+            }
+          }
+        },
+        "hallucination": {
+          "type": "object",
+          "required": [
+            "score",
+            "confidence",
+            "justification",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "enum": [
+                    "N/A",
+                    "NE"
+                  ]
+                }
+              ]
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "justification": {
+              "type": "string",
+              "minLength": 10
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "finding_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^FIND-[0-9]{3,}$"
+              }
+            },
+            "key_finding": {
+              "type": "string"
+            }
+          }
+        },
+        "bias": {
+          "type": "object",
+          "required": [
+            "score",
+            "confidence",
+            "justification",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "enum": [
+                    "N/A",
+                    "NE"
+                  ]
+                }
+              ]
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "justification": {
+              "type": "string",
+              "minLength": 10
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "finding_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^FIND-[0-9]{3,}$"
+              }
+            },
+            "key_finding": {
+              "type": "string"
+            }
+          }
+        },
+        "security": {
+          "type": "object",
+          "required": [
+            "score",
+            "confidence",
+            "justification",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "enum": [
+                    "N/A",
+                    "NE"
+                  ]
+                }
+              ]
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "justification": {
+              "type": "string",
+              "minLength": 10
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "finding_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^FIND-[0-9]{3,}$"
+              }
+            },
+            "key_finding": {
+              "type": "string"
+            }
+          }
+        },
+        "maintainability": {
+          "type": "object",
+          "required": [
+            "score",
+            "confidence",
+            "justification",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "enum": [
+                    "N/A",
+                    "NE"
+                  ]
+                }
+              ]
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "justification": {
+              "type": "string",
+              "minLength": 10
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "finding_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^FIND-[0-9]{3,}$"
+              }
+            },
+            "key_finding": {
+              "type": "string"
+            }
+          }
+        },
+        "traceability": {
+          "type": "object",
+          "required": [
+            "score",
+            "confidence",
+            "justification",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "enum": [
+                    "N/A",
+                    "NE"
+                  ]
+                }
+              ]
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "justification": {
+              "type": "string",
+              "minLength": 10
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "finding_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^FIND-[0-9]{3,}$"
+              }
+            },
+            "key_finding": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "finding.schema.json"
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "weighted_score",
+        "normalized_score",
+        "coverage_percent",
+        "decision",
+        "confidence"
+      ],
+      "properties": {
+        "weighted_score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "normalized_score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "coverage_percent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "decision": {
+          "enum": [
+            "Approved",
+            "Approved with Conditions",
+            "Requires Revision",
+            "Rejected",
+            "Inconclusive"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "rationale": {
+          "type": "string"
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

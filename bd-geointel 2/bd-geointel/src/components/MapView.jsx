@@ -63,7 +63,10 @@ export default function MapView({
   locationError,
   isGeolocationSupported,
   onStartLocationTracking,
-  onStopLocationTracking
+  onStopLocationTracking,
+  locationGroup,
+  locationUserId,
+  onOpenSharing
 }) {
   const bangladeshCenter = [23.85, 90.25];
   const [hasTileError, setHasTileError] = useState(false);
@@ -104,6 +107,7 @@ export default function MapView({
           isSupported={isGeolocationSupported}
           onStartTracking={onStartLocationTracking}
           onStopTracking={onStopLocationTracking}
+          onOpenSharing={onOpenSharing}
         />
 
         <TileLayer
@@ -223,6 +227,39 @@ export default function MapView({
             </CircleMarker>
           </>
         )}
+        {locationGroup?.members
+          .filter((member) =>
+            member.user_id !== locationUserId &&
+            member.sharing &&
+            Number.isFinite(member.latitude) &&
+            Number.isFinite(member.longitude)
+          )
+          .map((member) => (
+            <CircleMarker
+              key={member.user_id}
+              center={[member.latitude, member.longitude]}
+              radius={8}
+              pathOptions={{
+                color: '#f8fafc',
+                weight: 2,
+                fillColor: member.location_status === 'stale' ? '#f59e0b' : '#8b5cf6',
+                fillOpacity: 0.95
+              }}
+            >
+              <Popup>
+                <div className="text-xs">
+                  <strong>{member.display_name}</strong>
+                  <div>Status: {member.location_status}</div>
+                  {member.location_updated_at && (
+                    <div>Updated: {new Date(member.location_updated_at).toLocaleTimeString()}</div>
+                  )}
+                  {Number.isFinite(member.accuracy) && (
+                    <div>Accuracy: ±{Math.round(member.accuracy)} m</div>
+                  )}
+                </div>
+              </Popup>
+            </CircleMarker>
+          ))}
       </MapContainer>
 
       {hasTileError && (

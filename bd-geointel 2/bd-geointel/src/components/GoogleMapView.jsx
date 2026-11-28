@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Layers, MapPin, RotateCcw } from 'lucide-react';
+import { ArrowLeft, LocateFixed, Layers, MapPin, RotateCcw } from 'lucide-react';
 import { GOOGLE_MAPS_CONFIG } from '../lib/googleMapsConfig';
 import { loadGoogleMapsLibraries, onGoogleMapsAuthFailure } from '../lib/googleMapsLoader';
 import { createGoogleMapController } from '../lib/googleMapController';
@@ -11,7 +11,7 @@ const BASEMAP_OPTIONS = [
   { id: 'hybrid', label: 'Hybrid' }
 ];
 
-export default function GoogleMapView({ onBack, onControllerReady }) {
+export default function GoogleMapView({ onBack, onControllerReady, onOpenLocation }) {
   const mapElementRef = useRef(null);
   const controllerRef = useRef(null);
   const onControllerReadyRef = useRef(onControllerReady);
@@ -135,6 +135,18 @@ export default function GoogleMapView({ onBack, onControllerReady }) {
             </button>
           ))}
         </nav>
+        {onOpenLocation && (
+          <button
+            type="button"
+            onClick={onOpenLocation}
+            aria-label="Open live location sharing"
+            title="Live location sharing"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-cyan-500/40 bg-slate-950/95 px-3 py-2 text-xs font-semibold text-cyan-200 shadow-lg hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+          >
+            <LocateFixed className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Live location</span>
+          </button>
+        )}
       </header>
 
       {mapStatus === 'loading' && (

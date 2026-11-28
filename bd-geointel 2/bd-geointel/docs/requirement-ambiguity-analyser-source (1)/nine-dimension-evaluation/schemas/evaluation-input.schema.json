@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvaluationInput",
+  "type": "object",
+  "required": [
+    "artifact",
+    "requirements"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "artifact": {
+      "type": "object",
+      "required": [
+        "name",
+        "type"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "ai_response",
+            "requirements",
+            "architecture",
+            "code",
+            "test_plan",
+            "api_test",
+            "performance_test",
+            "research",
+            "documentation",
+            "agent_output",
+            "workflow",
+            "other"
+          ]
+        },
+        "location": {
+          "type": "string"
+        }
+      }
+    },
+    "profile": {
+      "enum": [
+        "general_ai_output",
+        "software_engineering",
+        "code_quality",
+        "software_testing",
+        "performance_testing",
+        "security",
+        "academic_research",
+        "system_architecture",
+        "agent_workflow"
+      ]
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^REQ-[0-9]{3,}$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 3
+          },
+          "mandatory": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "weights": {
+      "type": "object",
+      "properties": {
+        "correctness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "completeness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "relevance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "consistency": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hallucination": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bias": {
+          "type": "number",
+          "minimum": 0
+        },
+        "security": {
+          "type": "number",
+          "minimum": 0
+        },
+        "maintainability": {
+          "type": "number",
+          "minimum": 0
+        },
+        "traceability": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidence_available": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "prior_outputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

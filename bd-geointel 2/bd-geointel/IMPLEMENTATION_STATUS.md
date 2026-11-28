@@ -1,6 +1,6 @@
 # BD GeoIntel Implementation Status
 
-Last updated: 2026-10-21
+Last updated: 2026-11-24
 Application root: `bd-geointel 2/bd-geointel`
 
 Status values reflect inspected code and checks actually run. This file is a progress record, not a claim that the application is production-ready.
@@ -18,7 +18,13 @@ Status values reflect inspected code and checks actually run. This file is a pro
 | P1.5 Responsive/accessibility | Implemented and verified | Mobile search, bottom-sheet sidebar, click/keyboard layer menu, named icon controls, `no-scrollbar` and `animate-fade-in` definitions. Browser checks at 375x812 and 1440x900 showed no horizontal overflow. |
 | P1.6 Map correctness/reliability | Implemented and verified | Configurable keyless OSM default and matching attribution; validated coordinates; single-point navigation; multi-point fitBounds; Bangladesh reset; forest no-data styling; tile failure warning/retry. 29 tests, production build, lint, and browser checks passed. |
 | Sections 1–5.9 source-governance baseline | Partially implemented | Added architecture/source-use documentation, a source registry, and a validator. OSM is recorded with official policy evidence; the prototype sample and DRIP boundary geometry remain `UNVERIFIED`. No acquisition pipeline was started. |
-| Live location Phase 1 | Implemented and verified with simulated GPS | Added an explicit opt-in browser geolocation tracker, stale/error status, accuracy and last-fix display, GPS marker/accuracy circle, recenter, and stop/cleanup. Tracker unit tests and browser-injected GPS checks passed; physical device GPS was not available in the browser tool. |
+| Live location Phase 1 | Implemented and verified with simulated GPS | Added an explicit opt-in browser geolocation tracker, stale/error status, accuracy and last-fix display, GPS marker/accuracy circle, recenter, and stop/cleanup. Tracker unit tests and browser-injected GPS checks passed; physical device GPS was not available in the browser tool. Sharing cleanup now stops the device tracker when sharing is disabled or the group/session ends. |
+| Backend foundation | Implemented and verified | Added FastAPI, settings, SQLAlchemy session management, Alembic, PostGIS, Redis/Celery configuration, Docker Compose, and a versioned health endpoint. Local Docker stack started; PostGIS 3.5.2 is available and migration `0001_auth_location_groups` applied. |
+| Authenticated location groups | Implemented and verified | Added password registration/login, signed bearer tokens, server-side membership checks, hashed expiring/revocable invitations, five-member limit, explicit opt-in publishing, stale status, stop-sharing clearing, leave/end actions, and minute-based expiry cleanup. The dashboard uses authenticated WebSockets backed by Redis Pub/Sub, monotonic group revisions, exponential reconnect, and 30-second HTTP reconciliation. The local Compose stack has migration `0002_location_group_revision` applied. |
+| Phase 2 — database models, migrations, and geography seed | Implemented and verified | Added divisions, districts, aliases, PostGIS geometries, attribute definitions/categories/units, upload and extraction records, sources, candidate claims/evidence, observations/evidence, roles, review actions, and audit logs. Idempotently seeded 8 divisions, 64 districts, and 72 canonical English aliases from the existing project FeatureCollection. All 64 geometries have SRID 4326 and retain `unverified` status; no statistical observations were created. Migrations `0003_intelligence_data_models` and `0004_extracted_content` are applied. |
+| Phase 3 — private storage and secure uploads | Implemented and verified (local; R2 mocked) | Added local filesystem and S3-compatible R2 adapters, private random object keys, authenticated uploader-scoped batch/list/download routes, 1–10 files per batch, configurable 25 MiB per-file default, MIME/signature/archive checks, SHA-256 deduplication, staged writes with rollback cleanup, DB metadata, queued extraction-job records, and bounded retry state. Compose API upload/list/download was exercised against PostgreSQL and the shared local volume; test account, batch, and object were removed afterward. Live R2 behavior remains unverified. |
+| Phase 4 — parsers, OCR, and extraction workers | Implemented and verified (local and Compose) | Added PDF, DOCX, XLSX, and CSV parsers that preserve document IDs, text, page/block/table/sheet/row/cell positions, and Bangla content. Celery dispatches persisted jobs; the worker tracks processing/completion/failure, reclaims worker-lost deliveries, stores extracted segments, and caps processing at three attempts. Owner-scoped status and extracted-content routes are available. OCR is opt-in and defaults to `ben+eng`; Compose includes Poppler and Tesseract Bengali/English data. Live Compose Bangla CSV processing and real English scanned-PDF OCR passed; Bangla OCR itself was not live-tested. |
+| Frontend admin document workspace | Implemented and verified | Added a role-gated React admin workspace with backend login and server-issued role assignments. FastAPI enforces `Super Admin`, `Data Manager`, `Reviewer`, and `Viewer` permissions; React hides upload/retry controls where the role is insufficient. Live PostgreSQL verification passed for default Viewer rejection and Data Manager upload/extraction. |
 
 ## Current Map Limitations
 
@@ -33,7 +39,7 @@ Status values reflect inspected code and checks actually run. This file is a pro
 
 | Phase/task | Status | Notes |
 |---|---|---|
-| P1.7 or later implementation tasks | Not started | Awaiting review and explicit approval. |
+| AI extraction, verification, administrator review, publication, and broader GeoIntel APIs | Not started | Requires subsequent phases and verified sources. |
 | D1 Source inventory/discovery | Not started | Broad candidate-source inventory and ranked data-gap review remain pending. |
 | D2 Source verification/registry | Not started | A Section 5 registry baseline exists, but the D2 phase remains gated on completing and reviewing D1. No district-statistics source has been verified. |
 | D3 Acquisition plan | Not started | Depends on D1 and D2 review. |
@@ -45,11 +51,19 @@ Status values reflect inspected code and checks actually run. This file is a pro
 
 Run from `bd-geointel 2/bd-geointel`:
 
-- `npm test`: 6 test files passed, 49 tests passed.
-- `npm run build`: passed; boundary geometry is emitted as a separate JSON asset rather than included in the application JavaScript bundle.
+- `npm test`: 16 test files passed, 113 tests passed, including authenticated WebSocket setup and stale-revision filtering.
+- `npm run build`: passed; existing large-chunk warning remains.
 - `npm run lint`: passed.
-- `npm run validate:sources`: passed; 4 registry entries valid.
-- Browser: restored dashboard renders its navbar, 10-record map, AI panel, and original controls; navigation to the 64-district map and back to dashboard was checked. The boundary map was also tested with division/district/search filters, ESRI imagery, reset/full extent, and a 375px mobile layout at `http://127.0.0.1:3000/`.
+- Backend `pytest backend/tests -q`: 40 passed, including WebSocket, geography, upload validation, four document parsers, Bangla content and OCR-path fixtures, Celery state transitions/redelivery, owner-only content/download, retries, storage rollback, and mocked R2.
+- Backend `compileall`, `git diff --check`, and Docker Compose config validation passed.
+- Compose API and worker both verified write/read access to the shared `/app/storage` volume as uid 100, and the storage preflight file was removed afterward. After rebuilding, API and worker started successfully, the API health check reported healthy, and Alembic remained at `0004_extracted_content`.
+- Live Compose upload, batch listing, and authorized download passed against PostgreSQL and the persistent local storage volume; uploaded/downloaded SHA-256 digests matched, then the isolated test account, batch, and stored object were removed.
+- Live Compose Celery extraction processed an uploaded Bangla CSV into persisted segments and updated its batch/job to `review`/`completed`; the isolated account, batch, and object were removed. The worker image's real Tesseract/Poppler path extracted English text from a generated scanned PDF using `ben+eng`.
+- Alembic offline SQL generation and `alembic check`: passed; migrations through `0004_extracted_content` applied to the Compose database with no model drift.
+- Docker Compose: API, worker, Postgres, Redis started; Postgres and Redis report healthy. API health, account registration/login, group creation, authorized location retrieval, opt-in, stop-sharing clearing, and group cleanup were exercised against PostgreSQL.
+- Live WebSocket check against the Compose stack: authenticated initial snapshot and Redis-published sharing update received with revisions `1 -> 2`.
+- PostGIS seed query: 8 divisions, 64 districts, 72 aliases, 64 SRID-4326 geometries, one unverified geometry source, and zero published observations.
+- `PostGIS_Full_Version()`: returned PostGIS 3.5.2; Alembic reports revision `0004_extracted_content`.
 
 ## Live Location Phase 1
 
@@ -57,7 +71,7 @@ Run from `bd-geointel 2/bd-geointel`:
 - Browser-injected geolocation: no watcher before explicit start; watcher starts once; accuracy and marker render; map indicator layer changes preserve the active watcher and marker; stop and permission denial clear the watcher.
 - Browser layout check: 375x812 and 1440x900; no horizontal overflow.
 - The browser tool cannot grant real OS geolocation permission, so this was an injected browser test double, not a physical GPS/device test. Run on HTTPS (or localhost) on a real device to verify actual permission prompts and sensor readings.
-- No location-sharing backend, group service, or traffic layer was added. The optional ESRI imagery background is a map basemap, not a location-sharing feature.
+- The group UI uses backend accounts, authenticated WebSockets, Redis Pub/Sub, and 30-second HTTP reconciliation; no traffic layer is implemented. The optional ESRI imagery background is a map basemap, not a location-sharing feature.
 - The profile, editor, comparison, and local chat components remain mounted in the restored dashboard. The full-screen District Map has a return-to-dashboard control.
 
-The workspace does not contain a Git repository, so no Git diff/status or commit was available. Dependency audit was not completed.
+Dependency audit was not completed. Production hardening still requires deployment secrets, TLS, rate limiting, and a review of the public registration policy.

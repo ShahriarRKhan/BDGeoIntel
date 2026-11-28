@@ -58,6 +58,40 @@ export function getQuantileColor(value, scale) {
   return scale.colors[colorIndex < 0 ? scale.colors.length - 1 : colorIndex];
 }
 
+export function getDistrictLayerStyle({
+  isSelected,
+  hasSelection,
+  isDimmed,
+  value,
+  scale
+}) {
+  const outline = isSelected || hasSelection ? '#111827' : '#1f2937';
+  return {
+    color: outline,
+    weight: isSelected ? 2.5 : 1.25,
+    fillColor: hasSelection
+      ? '#9ca3af'
+      : Number.isFinite(value)
+        ? getQuantileColor(value, scale)
+        : '#9ca3af',
+    fillOpacity: isSelected
+      ? 0
+      : hasSelection
+        ? (isDimmed ? 0.35 : 0.62)
+        : isDimmed
+          ? 0.16
+          : value == null
+            ? 0.55
+            : 0.78,
+    opacity: isDimmed && !hasSelection ? 0.42 : 0.95
+  };
+}
+
+export function getMapTileFailureMessage(tileLoadFailed) {
+  if (!tileLoadFailed) return '';
+  return 'OpenStreetMap tiles failed to load. District boundaries remain visible over the gray map background; check network access to tile.openstreetmap.org.';
+}
+
 export function formatMetricValue(value, definition) {
   if (!Number.isFinite(value)) return 'Data not available';
   const formatted = new Intl.NumberFormat('en', {

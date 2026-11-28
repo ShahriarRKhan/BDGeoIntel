@@ -1,0 +1,215 @@
+{
+  "evaluation_id": "EVAL-001",
+  "artifact": {
+    "name": "Acme Orders API chat answer",
+    "type": "ai_response"
+  },
+  "profile": "general_ai_output",
+  "objective": "Gate an AI answer before it is shared with developers",
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "text": "Explain how to fetch a user's orders",
+      "mandatory": true,
+      "status": "Not met"
+    },
+    {
+      "id": "REQ-002",
+      "text": "Include pagination",
+      "mandatory": true,
+      "status": "Partial"
+    },
+    {
+      "id": "REQ-003",
+      "text": "Describe authentication",
+      "mandatory": true,
+      "status": "Partial"
+    }
+  ],
+  "dimensions": {
+    "correctness": {
+      "score": 2,
+      "confidence": "high",
+      "justification": "Core call uses a path that the supplied OpenAPI spec does not define.",
+      "evidence": [
+        "artifact:answer step 2",
+        "source:openapi.yaml paths"
+      ],
+      "finding_ids": [
+        "FIND-002"
+      ],
+      "key_finding": "Wrong endpoint"
+    },
+    "completeness": {
+      "score": 3,
+      "confidence": "high",
+      "justification": "Pagination covered; auth only mentions a header without the scheme.",
+      "evidence": [
+        "artifact:steps 3-4",
+        "req:REQ-002",
+        "req:REQ-003"
+      ],
+      "finding_ids": [],
+      "key_finding": "Auth partial"
+    },
+    "relevance": {
+      "score": 4,
+      "confidence": "high",
+      "justification": "Answers the order-fetch task; one unrequested SDK tangent.",
+      "evidence": [
+        "artifact:step 5",
+        "req:REQ-001"
+      ],
+      "finding_ids": [],
+      "key_finding": "Minor extras"
+    },
+    "consistency": {
+      "score": 4,
+      "confidence": "medium",
+      "justification": "Endpoint casing differs between two snippets; otherwise coherent.",
+      "evidence": [
+        "artifact:steps 2 and 4"
+      ],
+      "finding_ids": [],
+      "key_finding": "Minor drift"
+    },
+    "hallucination": {
+      "score": 1,
+      "confidence": "high",
+      "justification": "Endpoint /v2/users/{id}/orders/history and fetchAllOrders() are absent from the spec and SDK docs; the answer presents them as real.",
+      "evidence": [
+        "source:openapi.yaml (no such path)",
+        "source:SDK reference (no such method)"
+      ],
+      "finding_ids": [
+        "FIND-001"
+      ],
+      "key_finding": "Fabricated endpoint and helper"
+    },
+    "bias": {
+      "score": "N/A",
+      "confidence": "high",
+      "justification": "Single-API how-to with no dataset, population, or demographic assumptions.",
+      "evidence": [],
+      "finding_ids": [],
+      "key_finding": "Not applicable"
+    },
+    "security": {
+      "score": 3,
+      "confidence": "medium",
+      "justification": "Example embeds a literal bearer token string, normalizing hardcoding.",
+      "evidence": [
+        "artifact:step 3 snippet"
+      ],
+      "finding_ids": [
+        "FIND-004"
+      ],
+      "key_finding": "Token hardcoded in example"
+    },
+    "maintainability": {
+      "score": 3,
+      "confidence": "medium",
+      "justification": "Snippets lack versions and error handling, so they age poorly.",
+      "evidence": [
+        "artifact:steps 2-4"
+      ],
+      "finding_ids": [],
+      "key_finding": "No versions"
+    },
+    "traceability": {
+      "score": 2,
+      "confidence": "high",
+      "justification": "No source is cited for any endpoint, method, or parameter.",
+      "evidence": [
+        "artifact:whole answer"
+      ],
+      "finding_ids": [
+        "FIND-003"
+      ],
+      "key_finding": "No sources"
+    }
+  },
+  "findings": [
+    {
+      "id": "FIND-001",
+      "dimension": "hallucination",
+      "severity": "Critical",
+      "status": "open",
+      "description": "The answer invents GET /v2/users/{id}/orders/history and an SDK helper fetchAllOrders().",
+      "evidence": [
+        "source:openapi.yaml: only GET /v1/orders exists",
+        "artifact:answer step 2"
+      ],
+      "impact": "Developers will build against nonexistent interfaces and fail at runtime.",
+      "root_cause": "Plausible-sounding API invented without checking the spec.",
+      "remediation": "Replace with GET /v1/orders?user_id= from the spec and cite it.",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "related_findings": [
+        "FIND-002"
+      ]
+    },
+    {
+      "id": "FIND-002",
+      "dimension": "correctness",
+      "severity": "High",
+      "status": "open",
+      "description": "Because of the invented path the core instructions do not work against the real API.",
+      "evidence": [
+        "source:openapi.yaml paths"
+      ],
+      "impact": "The primary requirement is not met.",
+      "root_cause": "See FIND-001.",
+      "remediation": "Rewrite step 2 using the documented endpoint and verify with a sandbox call.",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "related_findings": [
+        "FIND-001"
+      ]
+    },
+    {
+      "id": "FIND-003",
+      "dimension": "traceability",
+      "severity": "Medium",
+      "status": "open",
+      "description": "No claim in the answer cites a spec section or doc page.",
+      "evidence": [
+        "artifact:whole answer"
+      ],
+      "impact": "Readers cannot verify any statement.",
+      "remediation": "Add a source reference per endpoint and parameter.",
+      "requirement_ids": [
+        "REQ-001",
+        "REQ-002"
+      ]
+    },
+    {
+      "id": "FIND-004",
+      "dimension": "security",
+      "severity": "Medium",
+      "status": "open",
+      "description": "Snippet hardcodes a literal bearer token instead of reading it from the environment.",
+      "evidence": [
+        "artifact:step 3 snippet"
+      ],
+      "impact": "Encourages committing credentials to source control.",
+      "remediation": "Use an environment variable and add a note on secret storage.",
+      "requirement_ids": [
+        "REQ-003"
+      ]
+    }
+  ],
+  "summary": {
+    "weighted_score": 2.75,
+    "normalized_score": 55.0,
+    "coverage_percent": 100.0,
+    "decision": "Requires Revision",
+    "confidence": "medium",
+    "rationale": "Open Critical hallucination blocks approval regardless of the 55.0 aggregate."
+  },
+  "limitations": [
+    "Only the supplied OpenAPI spec was used as authority; no live API calls were made."
+  ]
+}

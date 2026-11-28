@@ -2,6 +2,11 @@
   transition: height 200ms ease;
 }
 
+.zilla-map-theme-dark .leaflet-container,
+.zilla-map-theme-light .leaflet-container {
+  background-color: #6b7280;
+}
+
 .zilla-map-theme-light .zilla-map-panel {
   background-color: #fff;
   border-color: #cbd5e1;

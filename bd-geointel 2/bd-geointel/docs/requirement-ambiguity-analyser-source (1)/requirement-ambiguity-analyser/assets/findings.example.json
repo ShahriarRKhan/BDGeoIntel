@@ -1,0 +1,41 @@
+{
+  "document": "Customer Portal SRS v0.3 (example)",
+  "requirements_analysed": 8,
+  "notes": "Example file showing the findings schema. Values in [brackets] are proposals that need stakeholder confirmation.",
+  "findings": [
+    {
+      "id": "AMB-001",
+      "req_id": "REQ-001",
+      "category": "NFR",
+      "severity": "High",
+      "excerpt": "respond quickly to user searches",
+      "why": "'Quickly' could mean under 1 s for a typical query or under 5 s at peak load. The two readings lead to different designs and different pass/fail results.",
+      "test_impact": "A performance test has no pass threshold; a tester cannot say whether a 3 s response is a defect.",
+      "question": "What response-time target applies to search, at which percentile, and under what load? (Proposed default: p95 under 2 s at [N] concurrent users.)",
+      "suggested_rewrite": "The system shall return search results within [2] seconds at the 95th percentile with [N] concurrent users.",
+      "interpretations": ["Under 1 s for a typical query", "Under 5 s at peak load"]
+    },
+    {
+      "id": "AMB-002",
+      "req_id": "REQ-003",
+      "category": "OPN",
+      "severity": "Medium",
+      "excerpt": "documents such as PDFs, images, etc.",
+      "why": "The list of supported types is open-ended, so the supported set cannot be shown complete and a tester cannot know which types to try.",
+      "test_impact": "No defined equivalence classes for file type; behaviour for unsupported types is unspecified.",
+      "question": "Which file types and maximum size are supported, and what should happen when a user uploads an unsupported type?",
+      "suggested_rewrite": "The system shall accept uploads of [PDF, JPEG, PNG] files up to [10] MB and reject other types with the message [text]."
+    },
+    {
+      "id": "AMB-003",
+      "req_id": "REQ-007, REQ-009",
+      "category": "CON",
+      "severity": "High",
+      "excerpt": "REQ-007: sessions expire after 15 minutes of inactivity / REQ-009: sessions remain active for 30 minutes of inactivity",
+      "why": "The two requirements give different inactivity limits for the same session behaviour, so both cannot hold unless they apply to different roles or contexts.",
+      "test_impact": "A session-timeout test passes against one requirement and fails against the other.",
+      "question": "Which inactivity limit is correct, or do 15 and 30 minutes apply to different roles? (Payments pages commonly use the shorter limit.)",
+      "suggested_rewrite": "Sessions shall expire after [15] minutes of inactivity for [all users / role X]."
+    }
+  ]
+}

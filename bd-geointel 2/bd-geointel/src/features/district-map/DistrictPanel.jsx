@@ -47,11 +47,16 @@ function FactCard({ definition, value, source, conflict, sourcesById }) {
   );
 }
 
-function OverviewTab({ zilla, definitions, values, sourcesById, conflicts, allZillas, valuesByCode }) {
+function OverviewTab({ zilla, definitions, values, sourcesById, conflicts, allZillas, valuesByCode, districtContent, language }) {
   const valuesByKey = new Map(values.map((value) => [value.attribute_key, value]));
   const latestUpdatedAt = values.map((value) => value.verified_at).filter(Boolean).sort().at(-1);
   const populationDefinition = definitions.find(({ key }) => key === 'population_total');
   const populationValue = valuesByKey.get('population_total');
+  const overviews = districtContent.filter((item) => item.content_type === 'overview');
+  const localizedOverviews = overviews.filter((item) => item.language === language);
+  const visibleOverviews = localizedOverviews.length
+    ? localizedOverviews
+    : overviews.filter((item) => item.language === 'en');
   const populationRank = useMemo(() => {
     if (!populationValue) return null;
     const ranked = allZillas
@@ -99,10 +104,24 @@ function OverviewTab({ zilla, definitions, values, sourcesById, conflicts, allZi
         </section>
       )}
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-        <h3 className="text-xs font-semibold text-slate-200">District description</h3>
-        <p className="mt-1 text-sm leading-relaxed text-slate-400">
-          {zilla.summary || 'No verified district summary has been added yet.'}
-        </p>
+        <h3 className="text-xs font-semibold text-slate-200">District overview</h3>
+        {visibleOverviews.length > 0 ? visibleOverviews.map((item) => (
+          <article key={item.id} className="mt-3 border-t border-slate-800 pt-3">
+            <h4 className="text-sm font-medium text-slate-100">{item.title}</h4>
+            <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">{item.body}</p>
+            <p className="mt-2 text-[10px] text-slate-500">Human-reviewed · {item.reviewed_at || 'review date not supplied'}</p>
+            {item.citations.map((citation) => (
+              <p key={citation.evidence_id} className="mt-2 text-xs text-slate-400">
+                “{citation.quote}” — {citation.source.name}
+                {citation.source.base_url && <> · <a className="text-sky-300 underline" href={citation.source.base_url} target="_blank" rel="noreferrer">Source</a></>}
+              </p>
+            ))}
+          </article>
+        )) : (
+          <p className="mt-1 text-sm leading-relaxed text-slate-400">
+            {zilla.summary || 'No verified district summary or overview has been added yet.'}
+          </p>
+        )}
       </section>
       <p className="text-[11px] text-slate-500">
         Last updated: {latestUpdatedAt || 'No verified facts recorded'}
@@ -111,8 +130,13 @@ function OverviewTab({ zilla, definitions, values, sourcesById, conflicts, allZi
   );
 }
 
-function StatisticsTab({ definitions, values, sourcesById, conflicts, onMetricSelect }) {
+function StatisticsTab({ definitions, values, sourcesById, conflicts, onMetricSelect, districtContent, language }) {
   const groups = new Map();
+  const statistics = districtContent.filter((item) => item.content_type === 'statistics');
+  const localizedStatistics = statistics.filter((item) => item.language === language);
+  const visibleStatistics = localizedStatistics.length
+    ? localizedStatistics
+    : statistics.filter((item) => item.language === 'en');
   for (const definition of definitions) {
     const group = definition.group || 'Other indicators';
     groups.set(group, [...(groups.get(group) || []), definition]);
@@ -120,6 +144,19 @@ function StatisticsTab({ definitions, values, sourcesById, conflicts, onMetricSe
 
   return (
     <div className="space-y-3">
+      {visibleStatistics.map((item) => (
+        <article key={item.id} className="rounded-xl border border-indigo-500/20 bg-indigo-950/10 p-3">
+          <h3 className="text-sm font-semibold text-white">{item.title}</h3>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">{item.body}</p>
+          <p className="mt-2 text-[10px] text-slate-500">Human-reviewed narrative; numeric indicators below require verified records.</p>
+          {item.citations.map((citation) => (
+            <p key={citation.evidence_id} className="mt-2 text-xs text-slate-400">
+              “{citation.quote}” — {citation.source.name}
+              {citation.source.base_url && <> · <a className="text-sky-300 underline" href={citation.source.base_url} target="_blank" rel="noreferrer">Source</a></>}
+            </p>
+          ))}
+        </article>
+      ))}
       {[...groups.entries()].map(([group, items]) => (
         <details key={group} open className="rounded-xl border border-slate-800 bg-slate-900/60">
           <summary className="cursor-pointer px-3 py-3 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
@@ -186,7 +223,7 @@ function StatisticsTab({ definitions, values, sourcesById, conflicts, onMetricSe
   );
 }
 
-function SourcesTab({ sources, values, events }) {
+function SourcesTab({ sources, values, events, districtContent }) {
   if (sources.length === 0) {
     return <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-400">No verified facts or events currently cite a source for this district.</p>;
   }
@@ -194,11 +231,17 @@ function SourcesTab({ sources, values, events }) {
     <div className="space-y-3">
       {sources.map((source) => {
         const factCount = values.filter((value) => value.source_id === source.id).length +
-          events.filter((event) => event.source_id === source.id).length;
+          events.filter((event) => event.source_id === source.id).length +
+          districtContent.filter((item) => item.citations.some((citation) => citation.source_id === source.id)).length;
         return (
           <article key={source.id} className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
             <h3 className="text-sm font-semibold text-white">{source.name}</h3>
-            <p className="mt-1 text-xs text-slate-300">Tier {source.tier} · {factCount} verified fact{factCount === 1 ? '' : 's'}</p>
+            <p className="mt-1 text-xs text-slate-300">
+              {source.source_tier
+                ? `${source.source_tier === 'primary' ? 'Primary' : source.source_tier === 'secondary' ? 'Secondary' : 'Unspecified'} source`
+                : `Tier ${source.tier}`}
+              {' · '}{source.organization || 'Publisher not supplied'} · {factCount} verified item{factCount === 1 ? '' : 's'}
+            </p>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">{source.license}</p>
             {source.attribution && <p className="mt-1 text-xs text-slate-400">{source.attribution}</p>}
             {source.base_url && <a className="mt-2 inline-block break-all text-xs text-sky-300 underline" href={source.base_url} target="_blank" rel="noreferrer">{source.base_url}</a>}
@@ -214,6 +257,7 @@ export default function DistrictPanel({
   definitions,
   values,
   events,
+  districtContent = [],
   sources,
   allZillas,
   valuesByCode,
@@ -248,12 +292,12 @@ export default function DistrictPanel({
   };
 
   const tabPanel = activeTab === 'Statistics'
-    ? <StatisticsTab definitions={definitions} values={values} sourcesById={sourcesById} conflicts={conflicts} onMetricSelect={onMetricSelect} />
+    ? <StatisticsTab definitions={definitions} values={values} sourcesById={sourcesById} conflicts={conflicts} onMetricSelect={onMetricSelect} districtContent={districtContent} language={language} />
     : activeTab === 'History & Events'
       ? <Timeline events={events} sourcesById={sourcesById} />
       : activeTab === 'Sources'
-        ? <SourcesTab sources={sources} values={values} events={events} />
-        : <OverviewTab zilla={zilla} definitions={definitions} values={values} sourcesById={sourcesById} conflicts={conflicts} allZillas={allZillas} valuesByCode={valuesByCode} />;
+        ? <SourcesTab sources={sources} values={values} events={events} districtContent={districtContent} />
+        : <OverviewTab zilla={zilla} definitions={definitions} values={values} sourcesById={sourcesById} conflicts={conflicts} allZillas={allZillas} valuesByCode={valuesByCode} districtContent={districtContent} language={language} />;
 
   return (
     <aside aria-label={`${zilla.name_en} district details`} className={`flex min-h-0 flex-col overflow-hidden border border-slate-700 bg-slate-950/98 shadow-2xl ${embedded ? 'h-full max-h-full rounded-none' : 'max-h-[55dvh] min-h-[120px] rounded-t-2xl sm:max-h-none sm:min-h-0 sm:rounded-xl'}`}>

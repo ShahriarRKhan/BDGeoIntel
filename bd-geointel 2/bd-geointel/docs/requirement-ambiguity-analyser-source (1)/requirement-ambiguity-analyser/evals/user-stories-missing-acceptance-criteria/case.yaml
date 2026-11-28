@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: user-stories-missing-acceptance-criteria
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Treats US-201 as essentially ready (clear Given/When/Then criteria, at most a
+  minor gap such as partial refunds). Flags US-202 (no acceptance criteria, 'easily'
+  is vague, no benefit), US-203 (criteria 'fast' and 'relevant information' are
+  unmeasurable, 'recent' undefined) and US-204 (no acceptance criteria, 'low' stock
+  undefined, notification channel undefined, no benefit). Gives questions for
+  refinement and distinguishes ready from not-ready stories.

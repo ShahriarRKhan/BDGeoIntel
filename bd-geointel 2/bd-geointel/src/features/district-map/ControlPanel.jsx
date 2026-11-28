@@ -29,6 +29,7 @@ export default function ControlPanel({
   onMetricChange,
   onSelectZilla,
   onFindLocation,
+  onOpenLocation,
   locationMessage,
   onReset,
   onBackToDashboard,
@@ -128,6 +129,12 @@ export default function ControlPanel({
       </section>
 
       <div className="flex gap-2">
+        {onOpenLocation && (
+          <button type="button" onClick={onOpenLocation} aria-label="Open live location sharing" title="Live location sharing" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
+            <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+            Live
+          </button>
+        )}
         <button type="button" onClick={onFindLocation} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-slate-700 px-2 text-xs font-medium text-slate-200 hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
           <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" /> {getDistrictMapString(language, 'find')}
         </button>

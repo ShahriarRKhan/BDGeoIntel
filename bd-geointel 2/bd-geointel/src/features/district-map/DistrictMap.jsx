@@ -14,7 +14,8 @@ import {
   createQuantileScale,
   toggleSelection,
   getMetricValue,
-  getQuantileColor,
+  getDistrictLayerStyle,
+  getMapTileFailureMessage,
   formatMetricValue,
   parseZillaMapUrl,
   writeZillaMapUrl
@@ -54,10 +55,11 @@ function MapViewController({ geoJson, selectedFeature, onDeselect }) {
   return null;
 }
 
-export default function DistrictMap({ onBackToDashboard }) {
+export default function DistrictMap({ onBackToDashboard, onOpenLocation }) {
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [tileLoadError, setTileLoadError] = useState(false);
   const [selectedCode, setSelectedCode] = useState(() => parseZillaMapUrl(window.location.search).selectedCode);
   const [metricKey, setMetricKey] = useState(() => parseZillaMapUrl(window.location.search).metricKey);
   const [language, setLanguage] = useState(() => {
@@ -184,6 +186,25 @@ export default function DistrictMap({ onBackToDashboard }) {
     return () => { isCurrent = false; };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const refreshPublishedContent = () => {
+      if (document.visibilityState !== 'visible') return;
+      loadZillaData({ forceReload: true }).then((nextData) => {
+        if (active) setData(nextData);
+      }).catch((error) => {
+        if (active) setLoadError(error);
+      });
+    };
+    window.addEventListener('focus', refreshPublishedContent);
+    window.addEventListener('bd-geointel:district-content-updated', refreshPublishedContent);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshPublishedContent);
+      window.removeEventListener('bd-geointel:district-content-updated', refreshPublishedContent);
+    };
+  }, []);
+
   const definition = data?.definitions.find((item) => item.key === metricKey);
   const attributesByCode = useMemo(() => {
     if (!data) return {};
@@ -209,8 +230,11 @@ export default function DistrictMap({ onBackToDashboard }) {
   const selectedEvents = selectedZilla
     ? getEvents(selectedCode, data.eventsByCode)
     : [];
+  const selectedContent = selectedZilla
+    ? data.contentByCode[selectedCode] || []
+    : [];
   const selectedSources = selectedZilla
-    ? getZillaSources(selectedCode, data.valuesByCode, data.eventsByCode, data.sources)
+    ? getZillaSources(selectedCode, data.valuesByCode, data.eventsByCode, data.sources, selectedContent)
     : [];
   const selectedConflicts = selectedZilla
     ? data.conflicts.filter((conflict) => conflict.bbs_code === selectedCode)
@@ -354,6 +378,7 @@ export default function DistrictMap({ onBackToDashboard }) {
         onMetricChange={handleMetricChange}
         onSelectZilla={(zilla) => selectZilla(zilla.bbs_code)}
         onFindLocation={handleLocationRequest}
+        onOpenLocation={onOpenLocation}
         locationMessage={locationMessage}
         onReset={handleReset}
         onBackToDashboard={onBackToDashboard}
@@ -391,6 +416,7 @@ export default function DistrictMap({ onBackToDashboard }) {
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              eventHandlers={{ tileerror: () => setTileLoadError(true) }}
             />
             <MapViewController
               geoJson={data.geoJson}
@@ -410,13 +436,13 @@ export default function DistrictMap({ onBackToDashboard }) {
                 const inRange = value == null ||
                   ((range.min == null || value >= range.min) && (range.max == null || value <= range.max));
                 const isDimmed = !inDivisionFilter || !inRange;
-                return {
-                  color: isSelected ? '#ffffff' : '#dbeafe',
-                  weight: isSelected ? 3 : 1,
-                  fillColor: getQuantileColor(value, scale),
-                  fillOpacity: isDimmed ? 0.16 : value == null ? 0.55 : hasSelection && !isSelected ? 0.34 : 0.78,
-                  opacity: isDimmed ? 0.42 : 0.9
-                };
+                return getDistrictLayerStyle({
+                  isSelected,
+                  hasSelection,
+                  isDimmed,
+                  value,
+                  scale
+                });
               }}
               onEachFeature={(feature, layer) => {
                 const zilla = zillaByCode.get(feature.properties.bbs_code);
@@ -448,8 +474,8 @@ export default function DistrictMap({ onBackToDashboard }) {
                   layer.bringToFront();
                 });
                 layer.on('mouseout', () => layer.setStyle({
-                  color: feature.properties.bbs_code === selectedCode ? '#ffffff' : '#dbeafe',
-                  weight: feature.properties.bbs_code === selectedCode ? 3 : 1
+                  color: '#111827',
+                  weight: feature.properties.bbs_code === selectedCode ? 2.5 : 1.25
                 }));
                 layer.on('click', (event) => {
                   L.DomEvent.stopPropagation(event.originalEvent);
@@ -474,6 +500,16 @@ export default function DistrictMap({ onBackToDashboard }) {
             <li>Map tiles: © OpenStreetMap contributors.</li>
           </ul>
         </details>
+        {tileLoadError && (
+          <p role="status" className="zilla-map-panel absolute left-3 top-3 z-[450] max-w-xs rounded-lg border border-amber-500/40 bg-slate-950/95 p-3 text-xs text-amber-100 shadow-lg">
+            {getMapTileFailureMessage(tileLoadError)}
+          </p>
+        )}
+        {data?.backendError && (
+          <p role="status" className="zilla-map-panel absolute bottom-14 left-3 z-[390] max-w-sm rounded-lg border border-amber-500/40 bg-slate-950/95 p-3 text-xs text-amber-100 shadow-lg">
+            Live approved district content is unavailable; showing bundled data. {data.backendError}
+          </p>
+        )}
         {!selectedZilla && !isLoading && (
           <div className="absolute bottom-14 right-3 z-[400] max-w-56 rounded-xl border border-slate-700 bg-slate-950/95 p-3 text-xs text-slate-200 shadow-lg">
             Select a district on the map or search for Cumilla, Bogura, or ঢাকা.
@@ -488,6 +524,7 @@ export default function DistrictMap({ onBackToDashboard }) {
               definitions={data.definitions}
               values={selectedValues}
               events={selectedEvents}
+              districtContent={selectedContent}
               sources={selectedSources}
               allZillas={data.zillas}
               valuesByCode={data.valuesByCode}
@@ -509,6 +546,7 @@ export default function DistrictMap({ onBackToDashboard }) {
               definitions={data.definitions}
               values={selectedValues}
               events={selectedEvents}
+              districtContent={selectedContent}
               sources={selectedSources}
               allZillas={data.zillas}
               valuesByCode={data.valuesByCode}
@@ -529,6 +567,7 @@ export default function DistrictMap({ onBackToDashboard }) {
             definitions={data.definitions}
             values={selectedValues}
             events={selectedEvents}
+            districtContent={selectedContent}
             sources={selectedSources}
             allZillas={data.zillas}
             valuesByCode={data.valuesByCode}

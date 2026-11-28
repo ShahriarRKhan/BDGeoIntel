@@ -1,232 +1,275 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Shield, Upload, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, RefreshCw, Shield, X } from 'lucide-react';
+import {
+  createDistrictClaim,
+  listDistrictClaims,
+  listIntelligenceAttributes,
+  listIntelligenceDistricts,
+  reviewDistrictClaim
+} from '../lib/intelligenceApi';
 
-export default function AdminModal({ isOpen, onClose, districts, onSaveDistrict }) {
+const PREDEFINED_KEYS = new Set([
+  'population',
+  'literacy_rate',
+  'area_km2',
+  'population_density',
+  'upazilas_count'
+]);
+
+export default function AdminModal({
+  isOpen,
+  onClose,
+  accessToken,
+  account
+}) {
   const dialogRef = useRef(null);
-  const initialDistrict = districts[0];
-  const [selectedDistrictId, setSelectedDistrictId] = useState(initialDistrict?.id || 'dhaka');
-  const [isIndexing, setIsIndexing] = useState(false);
-  const [indexSuccess, setIndexSuccess] = useState(false);
+  const [districtOptions, setDistrictOptions] = useState([]);
+  const [attributeOptions, setAttributeOptions] = useState([]);
+  const [claims, setClaims] = useState([]);
+  const [districtId, setDistrictId] = useState('');
+  const [attributeId, setAttributeId] = useState('');
+  const [value, setValue] = useState('');
+  const [periodYear, setPeriodYear] = useState(String(new Date().getFullYear()));
+  const [sourceTitle, setSourceTitle] = useState('');
+  const [sourceUrl, setSourceUrl] = useState('');
+  const [quotation, setQuotation] = useState('');
+  const [pageNumber, setPageNumber] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  const [formData, setFormData] = useState(() => ({
-    population: initialDistrict?.population || 0,
-    literacyRate: initialDistrict?.literacyRate || 0,
-    newDocText: ''
-  }));
+  const accountRoles = new Set(account?.roles || []);
+  const canCreate = accountRoles.has('Super Admin') || accountRoles.has('Data Manager');
+  const canReview = accountRoles.has('Super Admin') || accountRoles.has('Reviewer');
 
-  useEffect(() => {
+  const load = async () => {
     if (!isOpen) return;
-
-    const district = districts.find((item) => item.id === selectedDistrictId) || districts[0];
-    if (district) {
-      setFormData({
-        population: district.population,
-        literacyRate: district.literacyRate,
-        newDocText: ''
-      });
+    try {
+      const [backendDistricts, attributes] = await Promise.all([
+        listIntelligenceDistricts(),
+        listIntelligenceAttributes()
+      ]);
+      setDistrictOptions(backendDistricts);
+      setAttributeOptions(attributes);
+      setDistrictId((current) => current || backendDistricts[0]?.id || '');
+      setAttributeId((current) => current || attributes[0]?.id || '');
+      if (accessToken) {
+        setClaims(await listDistrictClaims(accessToken));
+      }
+    } catch (loadError) {
+      setError(loadError.message);
     }
-  }, [isOpen, selectedDistrictId, districts]);
+  };
 
   useEffect(() => {
-    if (!isOpen) return;
-
+    if (!isOpen) return undefined;
+    load();
     const dialog = dialogRef.current;
-    if (!dialog) return;
-
     const previousFocus = document.activeElement;
-    const selector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    const getFocusableElements = () => Array.from(dialog.querySelectorAll(selector));
-    getFocusableElements()[0]?.focus();
-
+    dialog?.querySelector('button, select, input')?.focus();
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        onClose();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-
-      const elements = getFocusableElements();
-      const firstElement = elements[0];
-      const lastElement = elements[elements.length - 1];
-      if (!firstElement || !lastElement) {
-        event.preventDefault();
-      } else if (event.shiftKey && document.activeElement === firstElement) {
-        event.preventDefault();
-        lastElement.focus();
-      } else if (!event.shiftKey && document.activeElement === lastElement) {
-        event.preventDefault();
-        firstElement.focus();
-      }
+      if (event.key === 'Escape') onClose();
     };
-
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, accessToken]);
 
   if (!isOpen) return null;
 
-  const currentDistrict = districts.find(d => d.id === selectedDistrictId) || districts[0];
+  const selectedAttribute = attributeOptions.find((attribute) => attribute.id === attributeId);
 
-  const handleDistrictChange = (id) => {
-    setSelectedDistrictId(id);
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      let parsedValue = value;
+      if (selectedAttribute?.value_type === 'integer' || selectedAttribute?.value_type === 'number') {
+        parsedValue = Number(value);
+        if (!Number.isFinite(parsedValue)) throw new Error('Enter a valid numeric value.');
+      }
+      if (selectedAttribute?.value_type === 'boolean') {
+        parsedValue = value === 'true';
+      }
+      const created = await createDistrictClaim(accessToken, {
+        district_id: districtId,
+        attribute_id: attributeId,
+        value: parsedValue,
+        period_year: Number(periodYear),
+        source_title: sourceTitle.trim() || null,
+        source_url: sourceUrl.trim() || null,
+        evidence: quotation.trim()
+          ? [{
+              quotation: quotation.trim(),
+              page_number: pageNumber ? Number(pageNumber) : null
+            }]
+          : []
+      });
+      setNotice('Candidate observation submitted for review.');
+      setValue('');
+      setQuotation('');
+      setPageNumber('');
+      setClaims((current) => [created, ...current]);
+    } catch (submitError) {
+      setError(submitError.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleTriggerIndexing = () => {
-    setIsIndexing(true);
-    setIndexSuccess(false);
-    setTimeout(() => {
-      setIsIndexing(false);
-      setIndexSuccess(true);
-      setTimeout(() => setIndexSuccess(false), 3000);
-    }, 1500);
+  const handleReview = async (claimId, action) => {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const reviewed = await reviewDistrictClaim(accessToken, claimId, {
+        action,
+        notes: action === 'rejected' ? 'Rejected in district data review.' : 'Approved for publication.'
+      });
+      setClaims((current) => current.map((claim) => claim.id === reviewed.id ? reviewed : claim));
+      setNotice(action === 'approved' ? 'Observation published.' : 'Observation rejected.');
+    } catch (reviewError) {
+      setError(reviewError.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="admin-modal-title" tabIndex={-1} className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/90">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="district-review-title" tabIndex={-1}
+        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
+        <header className="flex items-center justify-between border-b border-slate-800 p-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-600/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
-              <Shield className="w-4 h-4" />
+            <div className="grid h-8 w-8 place-items-center rounded-lg border border-emerald-500/30 bg-emerald-600/20 text-emerald-400">
+              <Shield className="h-4 w-4" />
             </div>
             <div>
-              <h3 id="admin-modal-title" className="font-bold text-white text-sm flex items-center gap-2">
-                Local District Data Editor (Prototype)
-              </h3>
-              <p className="text-[11px] text-slate-400">
-                Changes remain in this browser session; no authentication or indexing service is connected.
-              </p>
+              <h3 id="district-review-title" className="text-sm font-bold text-white">District data review</h3>
+              <p className="text-[11px] text-slate-400">Submit source-backed observations for approval.</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Close admin dialog"
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
-          >
-            <X className="w-5 h-5" />
+          <button type="button" onClick={onClose} aria-label="Close district review"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+            <X className="h-5 w-5" />
           </button>
-        </div>
+        </header>
 
-        {/* Form Body */}
-        <div className="p-5 space-y-4 overflow-y-auto">
-          <div>
-            <label htmlFor="admin-district" className="block text-xs font-semibold text-slate-300 mb-1">
-              Select District to Edit
-            </label>
-            <select
-              id="admin-district"
-              value={selectedDistrictId}
-              onChange={(e) => handleDistrictChange(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
-            >
-              {districts.map(d => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.division} Division)
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="admin-population" className="block text-xs font-medium text-slate-400 mb-1">
-                Updated Population (Total)
-              </label>
-              <input
-                id="admin-population"
-                type="number"
-                value={formData.population}
-                onChange={(e) => setFormData({ ...formData, population: Number(e.target.value) })}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-            <div>
-              <label htmlFor="admin-literacy" className="block text-xs font-medium text-slate-400 mb-1">
-                Literacy Rate (%)
-              </label>
-              <input
-                id="admin-literacy"
-                type="number"
-                step="0.1"
-                value={formData.literacyRate}
-                onChange={(e) => setFormData({ ...formData, literacyRate: Number(e.target.value) })}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-          </div>
-
-          {/* RAG Knowledge Document Upload Box */}
-          <div className="border border-slate-700/80 bg-slate-800/40 rounded-xl p-3.5 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
-              <Upload className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Knowledge text (demo only)</span>
-            </div>
-            <textarea
-              aria-label="Knowledge text (demo only)"
-              rows={3}
-              value={formData.newDocText}
-              onChange={(e) => setFormData({ ...formData, newDocText: e.target.value })}
-              placeholder="Paste updated census remarks, new development initiatives, or gazetteer passages..."
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-            <p className="text-[10px] text-slate-500">
-              Text entered here is not stored, embedded, or indexed.
+        <div className="grid overflow-y-auto gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.75fr)]">
+          {error && (
+            <p role="alert" className="lg:col-span-2 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+              <AlertCircle className="h-4 w-4" /> {error}
             </p>
-          </div>
-
-          {/* Indexing trigger */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-indigo-950/30 border border-indigo-500/30">
-            <div>
-              <h4 className="text-xs font-bold text-indigo-300">
-                Demo Index Status
-              </h4>
-              <p className="text-[10px] text-slate-400">
-                Re-indexing is simulated; no vector database is connected.
-              </p>
-            </div>
-            <button
-              onClick={handleTriggerIndexing}
-              disabled={isIndexing}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition"
-            >
-              <RefreshCw className={`w-3 h-3 ${isIndexing ? 'animate-spin' : ''}`} />
-              <span>{isIndexing ? 'Simulating...' : 'Simulate Re-index'}</span>
-            </button>
-          </div>
-
-          {indexSuccess && (
-            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs">
-              <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-              <span>Demo complete. No embeddings were created.</span>
-            </div>
           )}
-        </div>
+          {notice && (
+            <p role="status" className="lg:col-span-2 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+              <CheckCircle2 className="h-4 w-4" /> {notice}
+            </p>
+          )}
 
-        {/* Footer */}
-        <div className="p-3.5 border-t border-slate-800 bg-slate-900/90 flex justify-end gap-2">
-          <button
-            onClick={onClose}
-            className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 rounded-lg transition"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => {
-              onSaveDistrict({
-                ...currentDistrict,
-                population: formData.population,
-                literacyRate: formData.literacyRate
-              });
-              onClose();
-            }}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white rounded-lg transition"
-          >
-            Save District Changes
-          </button>
+          {canCreate ? (
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">New candidate observation</h4>
+              <label className="block text-xs text-slate-300">
+                District
+                <select value={districtId} onChange={(event) => setDistrictId(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white">
+                  {districtOptions.map((district) => (
+                    <option key={district.id} value={district.id}>{district.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-slate-300">
+                Attribute
+                <select value={attributeId} onChange={(event) => setAttributeId(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white">
+                  {attributeOptions.map((attribute) => (
+                    <option key={attribute.id} value={attribute.id}>
+                      {attribute.name}{PREDEFINED_KEYS.has(attribute.key) ? '' : ' (custom)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-xs text-slate-300">
+                  Value
+                  {selectedAttribute?.value_type === 'boolean' ? (
+                    <select value={value} onChange={(event) => setValue(event.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white">
+                      <option value="">Select</option><option value="true">True</option><option value="false">False</option>
+                    </select>
+                  ) : (
+                    <input type={selectedAttribute?.value_type === 'number' || selectedAttribute?.value_type === 'integer' ? 'number' : 'text'}
+                      required value={value} onChange={(event) => setValue(event.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
+                  )}
+                </label>
+                <label className="block text-xs text-slate-300">
+                  Observation year
+                  <input type="number" min="1900" max="2100" required value={periodYear}
+                    onChange={(event) => setPeriodYear(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
+                </label>
+              </div>
+              <label className="block text-xs text-slate-300">
+                Source title or document name
+                <input value={sourceTitle} onChange={(event) => setSourceTitle(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
+              </label>
+              <label className="block text-xs text-slate-300">
+                Source URL (optional if title is provided)
+                <input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
+              </label>
+              <label className="block text-xs text-slate-300">
+                Supporting quotation or extracted-text evidence
+                <textarea rows={3} value={quotation} onChange={(event) => setQuotation(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
+              </label>
+              <label className="block text-xs text-slate-300">
+                Page number (optional)
+                <input type="number" min="1" value={pageNumber} onChange={(event) => setPageNumber(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-xs text-white" />
+              </label>
+              <button type="submit" disabled={busy}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">
+                <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
+                Submit for review
+              </button>
+            </form>
+          ) : (
+            <p className="text-xs text-slate-400">Your role can review published data but cannot create candidate observations.</p>
+          )}
+
+          <aside className="space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Candidate observations</h4>
+            {claims.length === 0 ? (
+              <p className="rounded-lg border border-slate-800 px-3 py-5 text-center text-xs text-slate-500">No candidates.</p>
+            ) : claims.slice(0, 30).map((claim) => (
+              <article key={claim.id} className="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-200">{String(claim.value)}</span>
+                  <span className="rounded-md border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{claim.status}</span>
+                </div>
+                {canReview && claim.status === 'pending' && (
+                  <div className="mt-3 flex gap-2">
+                    <button type="button" disabled={busy} onClick={() => handleReview(claim.id, 'approved')}
+                      className="flex-1 rounded-md bg-emerald-600 px-2 py-1.5 text-[10px] font-semibold text-white hover:bg-emerald-500">
+                      Approve
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => handleReview(claim.id, 'rejected')}
+                      className="flex-1 rounded-md border border-rose-500/40 px-2 py-1.5 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/10">
+                      Reject
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </aside>
         </div>
       </div>
     </div>

@@ -10,6 +10,7 @@ import {
   Compass,
   Database,
   Globe2,
+  LocateFixed,
   Layers3,
   LockKeyhole,
   LogOut,
@@ -32,6 +33,11 @@ import {
   XAxis,
   YAxis
 } from 'recharts';
+import {
+  getLocationUser,
+  loginLocationUser,
+  LOCATION_ACCESS_TOKEN_KEY
+} from '../lib/locationGroupsApi';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: BarChart3, group: 'Workspace' },
@@ -58,10 +64,31 @@ function formatPopulation(value) {
 function PrototypeLogin({ onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    onLogin({ name: email.trim() || 'Demo viewer', role: 'viewer' });
+    setAuthBusy(true);
+    setAuthError('');
+    try {
+      const auth = await loginLocationUser({ email: email.trim(), password });
+      const account = await getLocationUser(auth.access_token);
+      sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, auth.access_token);
+      onLogin({
+        id: account.id,
+        email: account.email,
+        name: account.display_name,
+        roles: account.roles || [],
+        role: (account.roles || []).some((role) =>
+          ['Super Admin', 'Data Manager', 'Reviewer'].includes(role)
+        ) ? 'admin' : 'viewer'
+      });
+    } catch (error) {
+      setAuthError(error.message);
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
   return (
@@ -155,24 +182,31 @@ function PrototypeLogin({ onLogin }) {
                     required
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Enter any demo password"
+                    placeholder="Enter your account password"
                     className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
                   />
                 </span>
               </label>
 
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500">Presentation-only sign-in</span>
-                <span className="font-medium text-slate-400">Demo access</span>
+                <span className="text-slate-500">Backend account sign-in</span>
+                <span className="font-medium text-slate-400">Server-issued roles</span>
               </div>
 
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#16775f] text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-[#11644f] focus:outline-none focus:ring-4 focus:ring-teal-700/20"
+                disabled={authBusy}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#16775f] text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-[#11644f] focus:outline-none focus:ring-4 focus:ring-teal-700/20 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Sign in <ArrowRight size={16} />
+                {authBusy ? 'Signing in…' : 'Sign in'} <ArrowRight size={16} />
               </button>
             </form>
+
+            {authError && (
+              <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-5 text-rose-700">
+                {authError}
+              </p>
+            )}
 
             <div className="my-6 flex items-center gap-3 text-[10px] uppercase tracking-widest text-slate-400">
               <span className="h-px flex-1 bg-slate-200" /> or <span className="h-px flex-1 bg-slate-200" />
@@ -180,7 +214,7 @@ function PrototypeLogin({ onLogin }) {
 
             <button
               type="button"
-              onClick={() => onLogin({ name: 'Demo viewer', role: 'viewer' })}
+              onClick={() => onLogin({ name: 'Demo viewer', role: 'viewer', roles: ['Viewer'] })}
               className="h-12 w-full rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition hover:border-teal-700/40 hover:bg-teal-50/50"
             >
               Continue as a guest
@@ -189,16 +223,9 @@ function PrototypeLogin({ onLogin }) {
             <div className="mt-6 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900">
               <ShieldCheck size={17} className="mt-0.5 shrink-0 text-amber-700" />
               <p>
-                <strong>Presentation prototype.</strong> Sign-in is simulated in this browser session. No account, password, or profile is sent to a server.
+                <strong>Connected account sign-in.</strong> The email and password are sent to the configured BD GeoIntel API. Guest/demo access does not require an account.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onLogin({ name: 'Demo administrator', role: 'admin' })}
-              className="mt-3 w-full rounded-xl border border-slate-200 px-4 py-3 text-xs font-semibold text-slate-500 transition hover:border-slate-300 hover:bg-slate-50"
-            >
-              Enter admin prototype workspace
-            </button>
           </div>
         </section>
       </div>
@@ -481,7 +508,7 @@ function ProjectPage({ onOpenPage }) {
         ))}
       </section>
       <aside className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950">
-        This is a frontend presentation prototype. The login is simulated, dashboard sample records are bundled locally, and no application API or account backend is connected.
+        This presentation view combines bundled district samples with connected account, location-sharing, and document-ingestion APIs. Bundled sample indicators are not independently verified and remain separate from authoritative published observations.
       </aside>
     </div>
   );
@@ -492,6 +519,8 @@ export default function PresentationPortal({
   presenterName,
   userRole,
   onOpenPage,
+  onOpenAdmin,
+  onOpenLocation,
   onSelectDistrict,
   onSignOut
 }) {
@@ -556,12 +585,32 @@ export default function PresentationPortal({
           <button type="button" onClick={() => navigate('project')} aria-current={activePage === 'project' ? 'page' : undefined} className={`mt-2 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition ${activePage === 'project' ? 'bg-[#e8f5ef] text-[#146b53]' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}>
             <Compass size={17} /> Project overview
           </button>
+          {userRole === 'admin' && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="mt-2 flex w-full items-center gap-3 rounded-xl border border-teal-100 px-3 py-2.5 text-left text-xs font-semibold text-teal-800 transition hover:bg-teal-50"
+            >
+              <ShieldCheck size={17} /> Admin workspace
+            </button>
+          )}
+          {onOpenLocation && (
+            <button
+              type="button"
+              onClick={onOpenLocation}
+              aria-label="Open live location sharing"
+              title="Live location sharing"
+              className="mt-2 flex w-full items-center gap-3 rounded-xl border border-cyan-100 px-3 py-2.5 text-left text-xs font-semibold text-cyan-800 transition hover:bg-cyan-50"
+            >
+              <LocateFixed size={17} /> Live location
+            </button>
+          )}
         </div>
 
         <div className="mt-auto p-4">
           <div className="rounded-2xl border border-teal-100 bg-[#f0f8f4] p-3.5">
             <div className="flex items-center gap-2 text-[10px] font-semibold text-teal-900"><Sparkles size={14} /> Presentation mode</div>
-            <p className="mt-1.5 text-[10px] leading-4 text-slate-500">Local sample data · no account service connected</p>
+            <p className="mt-1.5 text-[10px] leading-4 text-slate-500">Connected account · backed district data · bundled sample indicators</p>
           </div>
           <div className="mt-4 flex items-center gap-3 border-t border-slate-100 pt-4">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-[#d8eee5] text-xs font-bold text-[#176d56]">{initials || 'DP'}</span>

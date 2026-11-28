@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: does-not-over-flag-clear-requirements
+expected_outcome: |
+  Flags REQ-106 as ambiguous (what is 'appropriately', which actions, no
+  testable outcome, probably a missing actor or process). Says REQ-101 to
+  REQ-105 are clear, or raises at most minor Low-severity points about them.
+  Does not manufacture High or Critical findings against REQ-101 to REQ-105.
+  Because this is a short snippet, answers inline without needing a spreadsheet.
