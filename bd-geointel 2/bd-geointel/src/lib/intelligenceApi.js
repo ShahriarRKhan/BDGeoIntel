@@ -123,8 +123,9 @@ export function withdrawDistrictContentDraft(token, draftId, reason) {
 
 function reportQuery(filters = {}) {
   const params = new URLSearchParams();
-  if (filters.since) params.set('since', filters.since);
-  if (filters.until) params.set('until', filters.until);
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
   const query = params.toString();
   return query ? `?${query}` : '';
 }
@@ -159,5 +160,5 @@ export async function downloadDistrictWorkflowReport(token, filters) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(downloadUrl);
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
 }

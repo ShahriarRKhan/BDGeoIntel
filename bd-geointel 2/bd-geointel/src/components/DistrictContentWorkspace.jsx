@@ -150,7 +150,9 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
         language,
         source_ids: selectedSourceIds
       });
-      setDrafts((current) => [draft, ...current]);
+      setDrafts((current) => statusFilter === 'all' || statusFilter === 'pending'
+        ? [draft, ...current]
+        : current);
       setNotice('AI draft created for human review. It is not public until approved.');
     } catch (generationError) {
       setError(generationError.message);
@@ -170,7 +172,12 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
     setNotice('');
     try {
       const reviewed = await reviewDistrictContentDraft(accessToken, draft.id, { action, notes });
-      setDrafts((current) => current.map((item) => item.id === reviewed.id ? reviewed : item));
+      setDrafts((current) => {
+        const remaining = current.filter((item) => item.id !== reviewed.id);
+        return statusFilter === 'all' || statusFilter === reviewed.status
+          ? [reviewed, ...remaining]
+          : remaining;
+      });
       setNotice(action === 'approved'
         ? 'Draft approved and published to the public district map.'
         : action === 'changes_requested'
@@ -200,7 +207,9 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
         date_precision: draft.content_type === 'event' ? values.date_precision : null,
         evidence_ids: evidenceIds
       });
-      setDrafts((current) => [revision, ...current]);
+      setDrafts((current) => statusFilter === 'all' || statusFilter === revision.status
+        ? [revision, ...current]
+        : current);
       setNotice(`Revision ${revision.version} submitted as a new review item.`);
     } catch (revisionError) {
       setError(revisionError.message);
@@ -220,7 +229,12 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
     setNotice('');
     try {
       const withdrawn = await withdrawDistrictContentDraft(accessToken, draft.id, reason);
-      setDrafts((current) => current.map((item) => item.id === withdrawn.id ? withdrawn : item));
+      setDrafts((current) => {
+        const remaining = current.filter((item) => item.id !== withdrawn.id);
+        return statusFilter === 'all' || statusFilter === withdrawn.status
+          ? [withdrawn, ...remaining]
+          : remaining;
+      });
       window.dispatchEvent(new CustomEvent('bd-geointel:district-content-updated'));
       setNotice('Published content withdrawn from the public district map.');
     } catch (withdrawError) {

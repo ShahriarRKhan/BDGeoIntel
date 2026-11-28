@@ -1200,41 +1200,185 @@ def read_public_map_data(db: DbSession) -> dict[str, list[dict[str, Any]]]:
     return {"content": content, "observations": observations, "sources": list(sources.values())}
 
 
-def _workflow_report(db: Session, since: date | None, until: date | None) -> dict[str, Any]:
-    audit_query = select(AuditLog).order_by(AuditLog.created_at.desc())
-    if since:
-        audit_query = audit_query.where(
-            AuditLog.created_at >= datetime.combine(since, time.min, tzinfo=timezone.utc)
-        )
-    if until:
-        audit_query = audit_query.where(
-            AuditLog.created_at <= datetime.combine(until, time.max, tzinfo=timezone.utc)
-        )
-    audits = db.scalars(audit_query.limit(5000)).all()
+def _workflow_report(
+    db: Session,
+    since: date | None,
+    until: date | None,
+    district: District | None,
+    submitter_id: UUID | None,
+    file_type: str | None,
+    state: str | None,
+) -> dict[str, Any]:
+    date_start = datetime.combine(since, time.min, tzinfo=timezone.utc) if since else None
+    date_end = datetime.combine(until, time.max, tzinfo=timezone.utc) if until else None
 
-    def counts(model, column, created_column):
-        query = select(column, func.count()).select_from(model)
-        if since:
-            query = query.where(
-                created_column >= datetime.combine(since, time.min, tzinfo=timezone.utc)
+    def apply_common_filters(query, created_column, status_column=None):
+        if date_start:
+            query = query.where(created_column >= date_start)
+        if date_end:
+            query = query.where(created_column <= date_end)
+        if state and status_column is not None:
+            query = query.where(status_column == state)
+        return query
+
+    upload_query = select(UploadBatch.id, UploadBatch.status).select_from(UploadBatch)
+    if submitter_id:
+        upload_query = upload_query.where(UploadBatch.uploaded_by_id == submitter_id)
+    if file_type:
+        upload_query = upload_query.where(
+            UploadBatch.id.in_(
+                select(UploadedFile.batch_id).where(UploadedFile.media_type == file_type)
             )
-        if until:
-            query = query.where(
-                created_column <= datetime.combine(until, time.max, tzinfo=timezone.utc)
-            )
-        return {str(key): int(total) for key, total in db.execute(query.group_by(column)).all()}
+        )
+    upload_query = apply_common_filters(
+        upload_query, UploadBatch.created_at, UploadBatch.status
+    )
+    upload_rows = db.execute(upload_query).all()
+    matching_batches = [row.id for row in upload_rows]
+
+    file_query = (
+        select(UploadedFile.id, UploadedFile.status)
+        .join(UploadBatch, UploadBatch.id == UploadedFile.batch_id)
+    )
+    if submitter_id:
+        file_query = file_query.where(UploadBatch.uploaded_by_id == submitter_id)
+    if file_type:
+        file_query = file_query.where(UploadedFile.media_type == file_type)
+    file_query = apply_common_filters(file_query, UploadedFile.created_at, UploadedFile.status)
+    file_rows = db.execute(file_query).all()
+    matching_files = [row.id for row in file_rows]
+
+    job_query = (
+        select(ExtractionJob.id, ExtractionJob.status)
+        .join(UploadedFile, UploadedFile.id == ExtractionJob.file_id)
+        .join(UploadBatch, UploadBatch.id == UploadedFile.batch_id)
+    )
+    if submitter_id:
+        job_query = job_query.where(UploadBatch.uploaded_by_id == submitter_id)
+    if file_type:
+        job_query = job_query.where(UploadedFile.media_type == file_type)
+    job_query = apply_common_filters(job_query, ExtractionJob.created_at, ExtractionJob.status)
+    job_rows = db.execute(job_query).all()
+    matching_jobs = [row.id for row in job_rows]
+
+    claim_query = select(CandidateClaim).order_by(CandidateClaim.created_at.desc())
+    if district:
+        claim_query = claim_query.where(CandidateClaim.district_id == district.id)
+    if submitter_id:
+        claim_query = claim_query.where(CandidateClaim.submitted_by_id == submitter_id)
+    claim_query = apply_common_filters(
+        claim_query, CandidateClaim.created_at, CandidateClaim.status
+    )
+    matching_claims = db.scalars(claim_query.limit(5000)).all()
+
+    content_query = select(DistrictContentDraft).order_by(DistrictContentDraft.created_at.desc())
+    if district:
+        content_query = content_query.where(DistrictContentDraft.district_id == district.id)
+    if submitter_id:
+        content_query = content_query.where(DistrictContentDraft.created_by_id == submitter_id)
+    content_query = apply_common_filters(
+        content_query, DistrictContentDraft.created_at, DistrictContentDraft.status
+    )
+    matching_content = db.scalars(content_query.limit(5000)).all()
+
+    related_source_ids = set()
+    if district or submitter_id:
+        for claim in matching_claims:
+            if claim.source_id:
+                related_source_ids.add(claim.source_id)
+        content_ids = [item.id for item in matching_content]
+        if content_ids:
+            related_source_ids.update(db.scalars(
+                select(SourceEvidence.source_id)
+                .join(DistrictContentCitation, DistrictContentCitation.evidence_id == SourceEvidence.id)
+                .where(DistrictContentCitation.content_id.in_(content_ids))
+                .distinct()
+            ).all())
+        if district:
+            related_source_ids.update(db.scalars(
+                select(PublishedObservation.source_id)
+                .where(
+                    PublishedObservation.district_id == district.id,
+                    PublishedObservation.source_id.is_not(None),
+                )
+                .distinct()
+            ).all())
+    if file_type:
+        related_source_ids.update(db.scalars(
+            select(SourceEvidence.source_id)
+            .join(UploadedFile, UploadedFile.id == SourceEvidence.file_id)
+            .where(UploadedFile.media_type == file_type)
+            .distinct()
+        ).all())
+    source_query = select(Source.source_tier, func.count())
+    source_query = source_query.select_from(Source)
+    if district or submitter_id or file_type:
+        source_query = source_query.where(Source.id.in_(related_source_ids))
+    source_query = apply_common_filters(source_query, Source.created_at)
+    if state in {"unverified", "verified", "rejected"}:
+        source_query = source_query.where(Source.verification_status == state)
+    sources_by_tier = {
+        str(key): int(total)
+        for key, total in db.execute(source_query.group_by(Source.source_tier)).all()
+    }
+
+    def group_status_tuples(rows):
+        result: dict[str, int] = {}
+        for _row_id, key in rows:
+            result[key] = result.get(key, 0) + 1
+        return result
+
+    def group_record_statuses(rows):
+        return group_status_tuples((row.id, row.status) for row in rows)
+
+    audits_query = select(AuditLog).order_by(AuditLog.created_at.desc())
+    if date_start:
+        audits_query = audits_query.where(AuditLog.created_at >= date_start)
+    if date_end:
+        audits_query = audits_query.where(AuditLog.created_at <= date_end)
+    if submitter_id:
+        audits_query = audits_query.where(AuditLog.actor_id == submitter_id)
+    if district or submitter_id or file_type or state:
+        target_ids = set(matching_batches + matching_files + matching_jobs)
+        target_ids.update(item.id for item in matching_claims)
+        target_ids.update(item.id for item in matching_content)
+        target_ids.update(related_source_ids)
+        if target_ids:
+            audits_query = audits_query.where(AuditLog.target_id.in_(target_ids))
+        else:
+            audits_query = audits_query.where(AuditLog.target_id.is_(None))
+    audits = db.scalars(audits_query.limit(5000)).all()
+
+    user_ids = {
+        item for item in db.scalars(select(CandidateClaim.submitted_by_id).where(
+            CandidateClaim.submitted_by_id.is_not(None)
+        )).all()
+    }
+    user_ids.update(db.scalars(select(DistrictContentDraft.created_by_id).distinct()).all())
+    user_ids.update(db.scalars(select(UploadBatch.uploaded_by_id).distinct()).all())
+    submitters = db.scalars(
+        select(User).where(User.id.in_(user_ids)).order_by(User.display_name).limit(200)
+    ).all() if user_ids else []
 
     return {
         "generated_at": utc_now().isoformat(),
-        "period": {"since": since.isoformat() if since else None, "until": until.isoformat() if until else None},
-        "uploads_by_status": counts(UploadBatch, UploadBatch.status, UploadBatch.created_at),
-        "files_by_status": counts(UploadedFile, UploadedFile.status, UploadedFile.created_at),
-        "extraction_jobs_by_status": counts(ExtractionJob, ExtractionJob.status, ExtractionJob.created_at),
-        "claims_by_status": counts(CandidateClaim, CandidateClaim.status, CandidateClaim.created_at),
-        "district_content_by_status": counts(
-            DistrictContentDraft, DistrictContentDraft.status, DistrictContentDraft.created_at
-        ),
-        "sources_by_tier": counts(Source, Source.source_tier, Source.created_at),
+        "filters": {
+            "since": since.isoformat() if since else None,
+            "until": until.isoformat() if until else None,
+            "district_code": district.code if district else None,
+            "submitter_id": str(submitter_id) if submitter_id else None,
+            "file_type": file_type,
+            "state": state,
+        },
+        "available_submitters": [
+            {"id": str(item.id), "display_name": item.display_name} for item in submitters
+        ],
+        "uploads_by_status": group_status_tuples(upload_rows),
+        "files_by_status": group_status_tuples(file_rows),
+        "extraction_jobs_by_status": group_status_tuples(job_rows),
+        "claims_by_status": group_record_statuses(matching_claims),
+        "district_content_by_status": group_record_statuses(matching_content),
+        "sources_by_tier": sources_by_tier,
         "events": [
             {
                 "action": item.action,
@@ -1255,10 +1399,42 @@ def read_workflow_report(
     _admin: Annotated[User, require_roles("Super Admin", "Reviewer")],
     since: date | None = None,
     until: date | None = None,
+    district_code: str | None = None,
+    submitter_id: UUID | None = None,
+    file_type: str | None = None,
+    state: str | None = None,
 ) -> dict[str, Any]:
     if since and until and until < since:
         raise HTTPException(status_code=422, detail="'until' cannot be before 'since'.")
-    return _workflow_report(db, since, until)
+    if file_type and len(file_type) > 128:
+        raise HTTPException(status_code=422, detail="File type is too long.")
+    valid_states = {
+        "uploaded",
+        "queued",
+        "processing",
+        "review",
+        "approved",
+        "pending",
+        "changes_requested",
+        "published",
+        "rejected",
+        "superseded",
+        "withdrawn",
+        "failed",
+        "completed",
+        "unverified",
+        "verified",
+    }
+    if state and state not in valid_states:
+        raise HTTPException(status_code=422, detail="Invalid workflow state.")
+    district = None
+    if district_code:
+        district = db.scalar(select(District).where(District.code == district_code))
+        if district is None:
+            raise HTTPException(status_code=404, detail="District code is unavailable.")
+    if submitter_id and db.get(User, submitter_id) is None:
+        raise HTTPException(status_code=404, detail="Submitter is unavailable.")
+    return _workflow_report(db, since, until, district, submitter_id, file_type, state)
 
 
 @router.get("/reports/workflow.csv")
@@ -1267,8 +1443,21 @@ def download_workflow_report(
     _admin: Annotated[User, require_roles("Super Admin", "Reviewer")],
     since: date | None = None,
     until: date | None = None,
+    district_code: str | None = None,
+    submitter_id: UUID | None = None,
+    file_type: str | None = None,
+    state: str | None = None,
 ) -> StreamingResponse:
-    report = read_workflow_report(db, _admin, since, until)
+    report = read_workflow_report(
+        db,
+        _admin,
+        since,
+        until,
+        district_code,
+        submitter_id,
+        file_type,
+        state,
+    )
     output = StringIO()
     writer = csv.writer(output)
     writer.writerow(["record_type", "key", "value", "action", "target_type", "target_id", "actor_id", "created_at", "details"])
