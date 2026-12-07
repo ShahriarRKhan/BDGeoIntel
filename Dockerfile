@@ -12,6 +12,7 @@ COPY ["bd-geointel 2/bd-geointel/postcss.config.js", "./postcss.config.js"]
 COPY ["bd-geointel 2/bd-geointel/tailwind.config.js", "./tailwind.config.js"]
 COPY ["bd-geointel 2/bd-geointel/src", "./src"]
 COPY ["bd-geointel 2/bd-geointel/public", "./public"]
+COPY ["bd-geointel 2/bd-geointel/data", "./data"]
 
 ARG VITE_API_BASE_URL=/api/v1
 ARG VITE_GOOGLE_MAPS_API_KEY=
