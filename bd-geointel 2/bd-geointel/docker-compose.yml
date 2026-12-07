@@ -28,7 +28,7 @@ services:
   api:
     build:
       context: ./backend
-    command: ["sh", "-c", "alembic upgrade head && python -m app.seed_geography && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed_geography && python -m app.seed_local_admin && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     environment:
       DATABASE_URL: postgresql+psycopg://geointel:${GEOINTEL_DB_PASSWORD:-geointel}@postgres:5432/geointel
       REDIS_URL: redis://redis:6379/0
@@ -38,6 +38,8 @@ services:
       SUPABASE_URL: ${SUPABASE_URL:-${VITE_SUPABASE_URL:-}}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-${VITE_SUPABASE_ANON_KEY:-}}
       ADMIN_TEST_MODE: ${GEOINTEL_ADMIN_TEST_MODE:-false}
+      LOCAL_ADMIN_EMAIL: ${GEOINTEL_LOCAL_ADMIN_EMAIL:-admin@geointel.local}
+      LOCAL_ADMIN_PASSWORD: ${GEOINTEL_LOCAL_ADMIN_PASSWORD:-Admin123!Secure}
       INITIAL_SUPER_ADMIN_EMAILS: ${GEOINTEL_INITIAL_SUPER_ADMIN_EMAILS:-}
       GEOINTEL_GEOGRAPHY_SEED_PATH: /app/data/bangladeshDistrictBoundaries.json
       STORAGE_BACKEND: ${GEOINTEL_STORAGE_BACKEND:-local}

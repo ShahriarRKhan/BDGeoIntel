@@ -5,6 +5,7 @@ import {
   cleanupLocationGroupSession,
   getLocationGroup,
   joinLocationGroup,
+  loginLocalAdmin,
   loginLocationUser,
   publishLocation,
   setLocationSharing,
@@ -16,6 +17,31 @@ afterEach(() => {
 });
 
 describe('location group API client', () => {
+  it('sends local admin credentials to backend auth, including with Supabase configured', async () => {
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ access_token: 'local-admin-token' })
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    await loginLocalAdmin({
+      email: 'admin@geointel.local',
+      password: 'Admin123!Secure'
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      'http://127.0.0.1:8000/api/v1/auth/token',
+      expect.objectContaining({
+        method: 'POST',
+        body: new URLSearchParams({
+          username: 'admin@geointel.local',
+          password: 'Admin123!Secure'
+        })
+      })
+    );
+  });
+
   it('requests a local admin test session without regular credentials', async () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,

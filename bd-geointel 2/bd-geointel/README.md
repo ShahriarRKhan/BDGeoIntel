@@ -7,8 +7,15 @@ Use this account only for the local development stack:
 - Email: `admin@geointel.local`
 - Password: `Admin123!Secure`
 
-The account is assigned `Super Admin` by `GEOINTEL_INITIAL_SUPER_ADMIN_EMAILS`.
-Change or remove this account and credential before deployment.
+When `GEOINTEL_ADMIN_TEST_MODE=true`, Docker Compose creates this account on API
+startup if it does not already exist. It receives the `Super Admin` role. With
+Supabase configured, sign in with these credentials through the local development
+login form; other accounts continue to use Supabase. You can override the
+credentials with `GEOINTEL_LOCAL_ADMIN_EMAIL` and
+`GEOINTEL_LOCAL_ADMIN_PASSWORD`. This account is created only in development;
+change or remove these credentials before deployment. For an API run directly
+from the backend directory, run `python -m app.seed_local_admin` after applying
+the database migrations.
 
 BD GeoIntel is a front-end prototype for exploring Bangladesh district data through an interactive map, district profiles, comparisons, a rule-based chat panel, and a local data editor. The dashboard uses the existing ten-record sample dataset. The full-screen District Map is available as a separate view and supports District and Upazila boundaries.
 

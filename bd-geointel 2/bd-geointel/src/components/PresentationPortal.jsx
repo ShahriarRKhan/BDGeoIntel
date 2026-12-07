@@ -36,6 +36,8 @@ import {
 import {
   getLocationUser,
   createLocalAdminTestSession,
+  loginLocalAdmin,
+  LOCAL_ADMIN_EMAIL,
   LOCAL_ADMIN_TEST_EMAIL,
   loginLocationUser,
   registerLocationUser,
@@ -131,7 +133,11 @@ function PrototypeLogin({ onLogin, recoverySessionActive = false, onRecoveryComp
         authToken = registered?.access_token || '';
       }
       if (!authToken) {
-        const auth = await loginLocationUser({ email: email.trim(), password });
+        const isLocalAdmin = import.meta.env.DEV &&
+          email.trim().toLowerCase() === LOCAL_ADMIN_EMAIL;
+        const auth = isLocalAdmin
+          ? await loginLocalAdmin({ email: email.trim(), password })
+          : await loginLocationUser({ email: email.trim(), password });
         authToken = auth.access_token;
       }
       const account = await getLocationUser(authToken);
@@ -357,7 +363,9 @@ function PrototypeLogin({ onLogin, recoverySessionActive = false, onRecoveryComp
                   {!isRecovery && (
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500">
-                        {supabaseEnabled ? 'Supabase Auth sign-in' : 'Backend account sign-in'}
+                        {supabaseEnabled
+                          ? 'Supabase Auth sign-in (local admin uses backend auth)'
+                          : 'Backend account sign-in'}
                       </span>
                       <span className="font-medium text-slate-400">Server-issued roles</span>
                     </div>
@@ -449,7 +457,7 @@ function PrototypeLogin({ onLogin, recoverySessionActive = false, onRecoveryComp
                 <p>
                   <strong>Connected account sign-in.</strong>{' '}
                   {supabaseEnabled
-                    ? 'Supabase Auth handles your credentials; BD GeoIntel receives only your access token for role authorization.'
+                    ? 'Supabase Auth handles your credentials; BD GeoIntel receives only your access token for role authorization. The local development admin account uses backend authentication.'
                     : 'Your email and password are sent to the configured BD GeoIntel API.'}{' '}
                   Guest/demo access does not require an account. The separate admin test access is development-only and requires the backend test flag.
                 </p>

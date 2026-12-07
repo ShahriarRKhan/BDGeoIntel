@@ -22,6 +22,11 @@ def test_admin_test_mode_is_limited_to_development():
         )
 
 
+def test_local_admin_test_password_must_be_at_least_twelve_characters():
+    with pytest.raises(ValidationError, match="LOCAL_ADMIN_PASSWORD"):
+        Settings(admin_test_mode=True, local_admin_password="short")
+
+
 def test_production_settings_reject_default_database_password():
     with pytest.raises(ValidationError, match="database password"):
         Settings(

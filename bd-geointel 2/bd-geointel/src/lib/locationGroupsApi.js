@@ -5,6 +5,7 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, '');
 export const LOCATION_ACCESS_TOKEN_KEY = 'bd-geointel-location-access-token-v1';
 export const LOCAL_ADMIN_TEST_EMAIL = 'admin-test@localhost.invalid';
+export const LOCAL_ADMIN_EMAIL = 'admin@geointel.local';
 
 async function request(path, { token, ...options } = {}) {
   const headers = new Headers(options.headers || {});
@@ -84,6 +85,13 @@ export async function loginLocationUser({ email, password }) {
       user: data.user
     };
   }
+  return request('/auth/token', {
+    method: 'POST',
+    body: new URLSearchParams({ username: email, password })
+  });
+}
+
+export function loginLocalAdmin({ email, password }) {
   return request('/auth/token', {
     method: 'POST',
     body: new URLSearchParams({ username: email, password })

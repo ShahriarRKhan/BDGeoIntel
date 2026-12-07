@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -26,6 +27,8 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_anon_key: str | None = None
     admin_test_mode: bool = False
+    local_admin_email: str = "admin@geointel.local"
+    local_admin_password: SecretStr = SecretStr("Admin123!Secure")
     max_upload_file_bytes: int = 25 * 1024 * 1024
     storage_backend: Literal["local", "r2"] = "local"
     storage_root: Path = Path("./storage")
@@ -70,6 +73,13 @@ class Settings(BaseSettings):
             raise ValueError(
                 "ADMIN_TEST_MODE can only be enabled when ENVIRONMENT=development."
             )
+        if self.admin_test_mode:
+            local_admin_email = self.local_admin_email.strip().lower()
+            local_admin_password = self.local_admin_password.get_secret_value()
+            if not re.fullmatch(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", local_admin_email):
+                raise ValueError("LOCAL_ADMIN_EMAIL must be a valid email address.")
+            if len(local_admin_password) < 12:
+                raise ValueError("LOCAL_ADMIN_PASSWORD must be at least 12 characters.")
         if self.environment == "production" and make_url(
             self.database_url
         ).password == "geointel":
