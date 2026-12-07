@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -38,8 +38,13 @@ import {
   createLocalAdminTestSession,
   LOCAL_ADMIN_TEST_EMAIL,
   loginLocationUser,
+  registerLocationUser,
+  requestLocationPasswordReset,
+  updateLocationPassword,
+  logoutLocationUser,
   LOCATION_ACCESS_TOKEN_KEY
 } from '../lib/locationGroupsApi';
+import { isSupabaseConfigured } from '../lib/supabaseClient';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: BarChart3, group: 'Workspace' },
@@ -63,20 +68,74 @@ function formatPopulation(value) {
   return `${(value / 1_000_000).toFixed(1)}M`;
 }
 
-function PrototypeLogin({ onLogin }) {
+function PrototypeLogin({ onLogin, recoverySessionActive = false, onRecoveryComplete }) {
+  const [authMode, setAuthMode] = useState(recoverySessionActive ? 'recovery' : 'login');
+  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const supabaseEnabled = isSupabaseConfigured();
+
+  useEffect(() => {
+    if (recoverySessionActive) {
+      setAuthMode('recovery');
+      setAuthError('');
+      setAuthNotice('');
+    }
+  }, [recoverySessionActive]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setAuthBusy(true);
     setAuthError('');
+    setAuthNotice('');
     try {
-      const auth = await loginLocationUser({ email: email.trim(), password });
-      const account = await getLocationUser(auth.access_token);
-      sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, auth.access_token);
+      if (authMode === 'forgot') {
+        await requestLocationPasswordReset(email);
+        setAuthNotice(
+          'If an account exists for this email, a password reset link will be sent.'
+        );
+        return;
+      }
+
+      if (authMode === 'recovery') {
+        if (password !== confirmPassword) {
+          throw new Error('The passwords do not match.');
+        }
+        await updateLocationPassword(password);
+        await logoutLocationUser();
+        setPassword('');
+        setConfirmPassword('');
+        setAuthMode('login');
+        setAuthNotice('Password updated. Sign in with your new password.');
+        onRecoveryComplete?.();
+        return;
+      }
+
+      let authToken = '';
+      if (authMode === 'register') {
+        const registered = await registerLocationUser({
+          email: email.trim(),
+          displayName: displayName.trim(),
+          password
+        });
+        if (registered?.requiresEmailConfirmation) {
+          setAuthMode('login');
+          setPassword('');
+          setAuthNotice('Account created. Check your email to confirm your address, then sign in.');
+          return;
+        }
+        authToken = registered?.access_token || '';
+      }
+      if (!authToken) {
+        const auth = await loginLocationUser({ email: email.trim(), password });
+        authToken = auth.access_token;
+      }
+      const account = await getLocationUser(authToken);
+      sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, authToken);
       onLogin({
         id: account.id,
         email: account.email,
@@ -92,6 +151,10 @@ function PrototypeLogin({ onLogin }) {
       setAuthBusy(false);
     }
   };
+
+  const isRecovery = authMode === 'recovery';
+  const isForgotPassword = authMode === 'forgot';
+  const isRegister = authMode === 'register';
 
   const handleAdminTestLogin = async () => {
     setAuthBusy(true);
@@ -176,13 +239,74 @@ function PrototypeLogin({ onLogin }) {
                 BD GeoIntel
               </div>
             </div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#16866d]">Welcome back</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Sign in to explore</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#16866d]">
+              {isRecovery ? 'Account recovery' : isForgotPassword ? 'Password recovery' : isRegister ? 'New account' : 'Welcome back'}
+            </p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
+              {isRecovery
+                ? 'Choose a new password'
+                : isForgotPassword
+                  ? 'Reset your password'
+                  : isRegister
+                    ? 'Create your account'
+                    : 'Sign in to explore'}
+            </h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">
-              Enter the demo workspace to browse district intelligence and map views.
+              {isRecovery
+                ? 'Set a new password for your account.'
+                : isForgotPassword
+                  ? 'Enter your account email and we will send a secure reset link if it is registered.'
+                  : 'Enter the demo workspace to browse district intelligence and map views.'}
             </p>
 
-            <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+            {!isRecovery && !isForgotPassword && (
+              <div className="mt-6 grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthError('');
+                  setAuthNotice('');
+                }}
+                className={`rounded-lg py-2 transition ${
+                  authMode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('register');
+                  setAuthError('');
+                  setAuthNotice('');
+                }}
+                className={`rounded-lg py-2 transition ${
+                  isRegister ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                Create account
+              </button>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+              {isRegister && (
+                <label className="block text-sm font-medium text-slate-700">
+                  Display name
+                  <input
+                    type="text"
+                    autoComplete="name"
+                    required
+                    maxLength={40}
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    placeholder="Your name"
+                    className="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+                  />
+                </label>
+              )}
+
               <label className="block text-sm font-medium text-slate-700">
                 Email address
                 <input
@@ -196,37 +320,97 @@ function PrototypeLogin({ onLogin }) {
                 />
               </label>
 
-              <label className="block text-sm font-medium text-slate-700">
-                Password
-                <span className="relative mt-2 block">
-                  <LockKeyhole size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Enter your account password"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
-                  />
-                </span>
-              </label>
-
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500">Backend account sign-in</span>
-                <span className="font-medium text-slate-400">Server-issued roles</span>
-              </div>
+              {!isForgotPassword && (
+                <>
+                  <label className="block text-sm font-medium text-slate-700">
+                    {isRecovery ? 'New password' : 'Password'}
+                    <span className="relative mt-2 block">
+                      <LockKeyhole size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="password"
+                        autoComplete={isRecovery ? 'new-password' : 'current-password'}
+                        required
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        placeholder={isRecovery ? 'Enter a new password' : 'Enter your account password'}
+                        className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+                      />
+                    </span>
+                  </label>
+                  {isRecovery && (
+                    <label className="block text-sm font-medium text-slate-700">
+                      Confirm new password
+                      <span className="relative mt-2 block">
+                        <LockKeyhole size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="password"
+                          autoComplete="new-password"
+                          required
+                          value={confirmPassword}
+                          onChange={(event) => setConfirmPassword(event.target.value)}
+                          placeholder="Re-enter your new password"
+                          className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+                        />
+                      </span>
+                    </label>
+                  )}
+                  {!isRecovery && (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500">
+                        {supabaseEnabled ? 'Supabase Auth sign-in' : 'Backend account sign-in'}
+                      </span>
+                      <span className="font-medium text-slate-400">Server-issued roles</span>
+                    </div>
+                  )}
+                </>
+              )}
 
               <button
                 type="submit"
                 disabled={authBusy}
                 className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#16775f] text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-[#11644f] focus:outline-none focus:ring-4 focus:ring-teal-700/20 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {authBusy ? 'Signing in…' : 'Sign in'} <ArrowRight size={16} />
+                {authBusy
+                  ? (isForgotPassword ? 'Sending reset link…' : isRecovery ? 'Updating password…' : isRegister ? 'Creating account…' : 'Signing in…')
+                  : (isForgotPassword ? 'Send reset link' : isRecovery ? 'Update password' : isRegister ? 'Create account' : 'Sign in')}
+                <ArrowRight size={16} />
               </button>
             </form>
 
-            {import.meta.env.DEV && (
+            {authMode === 'login' && supabaseEnabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('forgot');
+                  setAuthError('');
+                  setAuthNotice('');
+                }}
+                className="mt-4 text-sm font-medium text-[#16775f] hover:text-[#11644f]"
+              >
+                Forgot password?
+              </button>
+            )}
+            {(isForgotPassword || isRegister) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthError('');
+                  setAuthNotice('');
+                }}
+                className="mt-4 block text-sm font-medium text-[#16775f] hover:text-[#11644f]"
+              >
+                Back to sign in
+              </button>
+            )}
+
+            {authNotice && (
+              <p role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs leading-5 text-emerald-800">
+                {authNotice}
+              </p>
+            )}
+
+            {import.meta.env.DEV && !isRecovery && !isForgotPassword && (
               <button
                 type="button"
                 onClick={handleAdminTestLogin}
@@ -243,24 +427,34 @@ function PrototypeLogin({ onLogin }) {
               </p>
             )}
 
-            <div className="my-6 flex items-center gap-3 text-[10px] uppercase tracking-widest text-slate-400">
-              <span className="h-px flex-1 bg-slate-200" /> or <span className="h-px flex-1 bg-slate-200" />
-            </div>
+            {!isRecovery && !isForgotPassword && (
+              <>
+                <div className="my-6 flex items-center gap-3 text-[10px] uppercase tracking-widest text-slate-400">
+                  <span className="h-px flex-1 bg-slate-200" /> or <span className="h-px flex-1 bg-slate-200" />
+                </div>
 
-            <button
-              type="button"
-              onClick={() => onLogin({ name: 'Demo viewer', role: 'viewer', roles: ['Viewer'] })}
-              className="h-12 w-full rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition hover:border-teal-700/40 hover:bg-teal-50/50"
-            >
-              Continue as a guest
-            </button>
+                <button
+                  type="button"
+                  onClick={() => onLogin({ name: 'Demo viewer', role: 'viewer', roles: ['Viewer'] })}
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition hover:border-teal-700/40 hover:bg-teal-50/50"
+                >
+                  Continue as a guest
+                </button>
+              </>
+            )}
 
-            <div className="mt-6 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900">
-              <ShieldCheck size={17} className="mt-0.5 shrink-0 text-amber-700" />
-              <p>
-                <strong>Connected account sign-in.</strong> The email and password are sent to the configured BD GeoIntel API. Guest/demo access does not require an account. The separate admin test access is development-only and requires the backend test flag.
-              </p>
-            </div>
+            {!isRecovery && !isForgotPassword && (
+              <div className="mt-6 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900">
+                <ShieldCheck size={17} className="mt-0.5 shrink-0 text-amber-700" />
+                <p>
+                  <strong>Connected account sign-in.</strong>{' '}
+                  {supabaseEnabled
+                    ? 'Supabase Auth handles your credentials; BD GeoIntel receives only your access token for role authorization.'
+                    : 'Your email and password are sent to the configured BD GeoIntel API.'}{' '}
+                  Guest/demo access does not require an account. The separate admin test access is development-only and requires the backend test flag.
+                </p>
+              </div>
+            )}
           </div>
         </section>
       </div>

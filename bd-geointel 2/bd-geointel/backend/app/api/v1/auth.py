@@ -11,36 +11,20 @@ from sqlalchemy.exc import IntegrityError
 from app.api.dependencies import (
     CurrentUser,
     DbSession,
+    ROLE_NAMES,
+    assign_initial_roles,
+    ensure_roles,
     get_user_roles,
     require_roles,
 )
 from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password, verify_password
-from app.models.intelligence import Role, UserRole
+from app.models.intelligence import AuditLog, Role, UserRole
 from app.models.user import User
 from app.schemas.auth import RoleAssignment, TokenRead, UserAdminRead, UserCreate, UserRead
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-ROLE_NAMES = (
-    ("Super Admin", "Full administrative and role-management access."),
-    ("Data Manager", "Upload, ingestion, source, and district-data management."),
-    ("Reviewer", "Review and approve extracted intelligence."),
-    ("Viewer", "Read assigned or public application data."),
-)
-
-
-def ensure_roles(db: DbSession) -> dict[str, Role]:
-    roles: dict[str, Role] = {}
-    for name, description in ROLE_NAMES:
-        role = db.scalar(select(Role).where(Role.name == name))
-        if role is None:
-            role = Role(name=name, description=description)
-            db.add(role)
-            db.flush()
-        roles[name] = role
-    return roles
 
 
 def ensure_viewer_role(db: DbSession, user: User) -> list[str]:
@@ -57,23 +41,6 @@ def ensure_viewer_role(db: DbSession, user: User) -> list[str]:
     )
     db.commit()
     return ["Viewer"]
-
-
-def assign_initial_roles(db: DbSession, user: User) -> None:
-    roles = ensure_roles(db)
-    super_admin_emails = {
-        email.strip().lower()
-        for email in get_settings().initial_super_admin_emails.split(",")
-        if email.strip()
-    }
-    role_name = "Super Admin" if user.email.lower() in super_admin_emails else "Viewer"
-    db.add(
-        UserRole(
-            user_id=user.id,
-            role_id=roles[role_name].id,
-            assigned_by_id=None,
-        )
-    )
 
 
 def sync_initial_super_admins(db: DbSession) -> int:
@@ -254,11 +221,15 @@ def assign_roles(
     db: DbSession,
     admin: Annotated[User, require_roles("Super Admin")],
 ) -> UserAdminRead:
-    target = db.scalar(select(User).where(User.id == user_id))
+    target = db.scalar(
+        select(User).where(User.id == user_id).with_for_update()
+    )
     if target is None:
         raise HTTPException(status_code=404, detail="User is unavailable.")
 
     requested_roles = {role.strip() for role in payload.roles if role.strip()}
+    if not requested_roles:
+        raise HTTPException(status_code=422, detail="At least one role is required.")
     valid_roles = set(name for name, _description in ROLE_NAMES)
     unknown_roles = requested_roles - valid_roles
     if unknown_roles:
@@ -267,8 +238,14 @@ def assign_roles(
             detail="Unknown role: " + ", ".join(sorted(unknown_roles)),
         )
 
+    previous_roles = sorted(get_user_roles(db, target))
     roles = ensure_roles(db)
     super_admin_role = roles["Super Admin"]
+    db.scalar(
+        select(Role)
+        .where(Role.id == super_admin_role.id)
+        .with_for_update()
+    )
     if "Super Admin" not in requested_roles:
         remaining_super_admins = db.scalar(
             select(Role.id)
@@ -301,6 +278,17 @@ def assign_roles(
                 assigned_by_id=admin.id,
             )
         )
+    db.add(AuditLog(
+        actor_id=admin.id,
+        action="user.roles_assigned",
+        target_type="user_role_assignment",
+        target_id=target.id,
+        details={
+            "target_user_id": str(target.id),
+            "previous_roles": previous_roles,
+            "roles": sorted(requested_roles),
+        },
+    ))
     db.commit()
     db.expire_all()
     return UserAdminRead(

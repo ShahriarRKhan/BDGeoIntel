@@ -10,6 +10,7 @@ import {
   listIntelligenceSources,
   reviseDistrictContentDraft,
   reviewDistrictContentDraft,
+  verifyIntelligenceSource,
   withdrawDistrictContentDraft
 } from '../lib/intelligenceApi';
 
@@ -43,6 +44,7 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
   const roles = useMemo(() => new Set(account?.roles || []), [account?.roles]);
   const canSubmit = roles.has('Super Admin') || roles.has('Data Manager');
   const canReview = roles.has('Super Admin') || roles.has('Reviewer');
+  const canVerifySources = canReview;
   const extractedFiles = useMemo(() => batches.flatMap((batch) =>
     batch.files
       .filter((file) => file.jobs.some((job) => job.status === 'completed'))
@@ -244,6 +246,31 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
     }
   };
 
+  const handleVerifySource = async (source, action) => {
+    const notes = reviewNotes[`source:${source.id}`]?.trim() || '';
+    if (action === 'rejected' && !notes) {
+      setError('Add a rejection reason before rejecting a source.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const verified = await verifyIntelligenceSource(accessToken, source.id, {
+        action,
+        notes: notes || null
+      });
+      setSources((current) => current.map((item) => item.id === verified.id ? verified : item));
+      setNotice(action === 'verified'
+        ? 'Source verified and eligible for evidence citations.'
+        : 'Source rejected and removed from eligible evidence.');
+    } catch (verificationError) {
+      setError(verificationError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!accessToken) return null;
 
   return (
@@ -341,15 +368,46 @@ export default function DistrictContentWorkspace({ accessToken, account }) {
             {sources.length === 0 ? <p className="text-xs text-slate-500">No indexed sources yet.</p> : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {sources.map((source) => (
-                  <label key={source.id} className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-800 px-3 text-xs text-slate-200">
-                    <input type="checkbox" checked={selectedSourceIds.includes(source.id)} onChange={(event) => setSelectedSourceIds((current) =>
-                      event.target.checked
-                        ? [...new Set([...current, source.id])]
-                        : current.filter((id) => id !== source.id)
-                    )} className="h-4 w-4 accent-emerald-400" />
-                    <span className="min-w-0 flex-1 truncate">{source.title}</span>
-                    <span className="shrink-0 text-[10px] text-slate-500">{source.source_tier}</span>
-                  </label>
+                  <div key={source.id} className="rounded-lg border border-slate-800 px-3 py-2 text-xs text-slate-200">
+                    {source.verification_status === 'verified' ? (
+                      <label className="flex min-h-8 items-center gap-2">
+                        <input type="checkbox" checked={selectedSourceIds.includes(source.id)} onChange={(event) => setSelectedSourceIds((current) =>
+                          event.target.checked
+                            ? [...new Set([...current, source.id])]
+                            : current.filter((id) => id !== source.id)
+                        )} className="h-4 w-4 accent-emerald-400" />
+                        <span className="min-w-0 flex-1 truncate">{source.title}</span>
+                      </label>
+                    ) : (
+                      <p className="truncate">{source.title}</p>
+                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
+                      <span>{source.source_tier}</span>
+                      <span>{source.verification_status}</span>
+                      <span>{source.health_status}</span>
+                      {source.http_status && <span>HTTP {source.http_status}</span>}
+                    </div>
+                    {canVerifySources && source.verification_status === 'unverified' && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <input
+                          aria-label={`Review notes for ${source.title}`}
+                          value={reviewNotes[`source:${source.id}`] || ''}
+                          onChange={(event) => setReviewNotes((current) => ({
+                            ...current,
+                            [`source:${source.id}`]: event.target.value
+                          }))}
+                          placeholder="Verification or rejection notes"
+                          className="min-h-9 min-w-48 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2"
+                        />
+                        <button type="button" onClick={() => handleVerifySource(source, 'verified')} disabled={busy} className="min-h-9 rounded-lg border border-emerald-500/30 px-2 text-emerald-200">
+                          Verify
+                        </button>
+                        <button type="button" onClick={() => handleVerifySource(source, 'rejected')} disabled={busy} className="min-h-9 rounded-lg border border-rose-500/30 px-2 text-rose-200">
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             )}

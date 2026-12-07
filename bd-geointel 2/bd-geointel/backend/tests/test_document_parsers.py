@@ -1,4 +1,7 @@
 import io
+import sys
+from enum import Enum
+from types import ModuleType, SimpleNamespace
 from uuid import UUID
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -146,6 +149,128 @@ def test_pdf_preserves_page_number_and_ocr_for_scanned_pages(monkeypatch):
     )
     assert extracted_ocr[0].content_text == "বাংলা প্রতিবেদন"
     assert extracted_ocr[0].metadata_json["ocr"] is True
+
+
+def _install_docling_stubs(monkeypatch, *, conversion_status):
+    captured = {}
+
+    class FakeInput:
+        def release(self):
+            self.released = True
+
+    class FakeDocument:
+        pages = {1: object(), 2: object()}
+
+        def export_to_markdown(self, *, page_no):
+            return {1: "First page", 2: "বাংলা দ্বিতীয় পৃষ্ঠা"}[page_no]
+
+    class FakePipelineOptions:
+        def __init__(self, *, do_ocr, document_timeout):
+            self.do_ocr = do_ocr
+            self.document_timeout = document_timeout
+
+    class FakeTesseractOptions:
+        def __init__(self, *, lang):
+            self.lang = lang
+
+    class FakeConverter:
+        def __init__(self, *, allowed_formats, format_options):
+            captured["allowed_formats"] = allowed_formats
+            captured["format_options"] = format_options
+
+        def convert(self, source, *, max_num_pages):
+            captured["source_bytes"] = source.read_bytes()
+            captured["max_num_pages"] = max_num_pages
+            captured["input"] = FakeInput()
+            return SimpleNamespace(
+                status=FakeStatus[conversion_status],
+                document=FakeDocument(),
+                input=captured["input"],
+            )
+
+    class FakeStatus(Enum):
+        SUCCESS = "success"
+        PARTIAL_SUCCESS = "partial_success"
+
+    class FakeFormat(Enum):
+        PDF = "pdf"
+
+    def fake_module(name, **attributes):
+        module = ModuleType(name)
+        module.__dict__.update(attributes)
+        if name in {"docling", "docling.datamodel"}:
+            module.__path__ = []
+        monkeypatch.setitem(sys.modules, name, module)
+
+    fake_module("docling")
+    fake_module("docling.datamodel")
+    fake_module(
+        "docling.datamodel.base_models",
+        ConversionStatus=FakeStatus,
+        InputFormat=FakeFormat,
+    )
+    fake_module(
+        "docling.datamodel.pipeline_options",
+        PdfPipelineOptions=FakePipelineOptions,
+        TesseractCliOcrOptions=FakeTesseractOptions,
+    )
+    fake_module(
+        "docling.document_converter",
+        DocumentConverter=FakeConverter,
+        PdfFormatOption=lambda *, pipeline_options: SimpleNamespace(
+            pipeline_options=pipeline_options
+        ),
+    )
+    fake_module("docling.exceptions", BaseError=RuntimeError)
+    return captured, FakeFormat
+
+
+def test_docling_pdf_extraction_preserves_pages_and_uses_configured_ocr(monkeypatch):
+    captured, format_type = _install_docling_stubs(
+        monkeypatch,
+        conversion_status="SUCCESS",
+    )
+    content = _pdf_with_text("Docling input")
+    source = io.BytesIO(content)
+
+    extracted = parse_document(
+        filename="report.pdf",
+        file_obj=source,
+        document_id=DOCUMENT_ID,
+        ocr_enabled=True,
+        ocr_languages="ben+eng",
+        docling_enabled=True,
+    )
+
+    assert [segment.page_number for segment in extracted] == [1, 2]
+    assert extracted[1].content_text == "বাংলা দ্বিতীয় পৃষ্ঠা"
+    assert all(segment.metadata_json["parser"] == "docling" for segment in extracted)
+    assert captured["source_bytes"] == content
+    assert captured["max_num_pages"] == pdf_parser.MAX_PDF_PAGES
+    assert captured["allowed_formats"] == [format_type.PDF]
+    pdf_options = captured["format_options"][format_type.PDF].pipeline_options
+    assert pdf_options.do_ocr is True
+    assert pdf_options.document_timeout == 120
+    assert pdf_options.ocr_options.lang == ["ben", "eng"]
+    assert captured["input"].released is True
+    assert source.tell() == 0
+
+
+def test_docling_rejects_partial_pdf_conversion(monkeypatch):
+    captured, _format_type = _install_docling_stubs(
+        monkeypatch,
+        conversion_status="PARTIAL_SUCCESS",
+    )
+
+    with pytest.raises(ParserError, match="could not completely process"):
+        parse_document(
+            filename="partial.pdf",
+            file_obj=io.BytesIO(_pdf_with_text("Partial result")),
+            document_id=DOCUMENT_ID,
+            docling_enabled=True,
+        )
+
+    assert captured["input"].released is True
 
 
 @pytest.mark.parametrize(

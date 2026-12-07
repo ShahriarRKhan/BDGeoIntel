@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: flags-vague-nfr-and-escape-clauses
+expected_outcome: |
+  Flags REQ-001 (vague response time), REQ-002 (weak modal and unquantified
+  load), REQ-003 (open-ended list), REQ-004 (unbounded time), REQ-006 (undefined
+  format), and the REQ-007 / REQ-009 session-timeout conflict. REQ-005 gets at
+  most a Medium or Low note about percentile and load conditions. Each finding
+  has a specific clarifying question. Any proposed numbers are labelled as
+  proposals. Produces a spreadsheet log plus a short chat summary.

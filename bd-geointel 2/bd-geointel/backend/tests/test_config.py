@@ -54,6 +54,10 @@ def test_scanned_pdf_ocr_is_optional_and_defaults_to_bengali_and_english():
     assert settings.ocr_languages == "ben+eng"
 
 
+def test_docling_pdf_processing_is_enabled_by_default():
+    assert Settings().docling_enabled is True
+
+
 def test_r2_storage_requires_all_credentials():
     with pytest.raises(ValidationError, match="R2_ENDPOINT_URL"):
         Settings(storage_backend="r2")

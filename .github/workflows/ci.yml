@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  migrations-and-backend:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_DB: geointel
+          POSTGRES_USER: geointel
+          POSTGRES_PASSWORD: geointel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U geointel -d geointel"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DATABASE_URL: postgresql+psycopg://geointel:geointel@127.0.0.1:5432/geointel
+      ENVIRONMENT: development
+      JWT_SECRET: ci-only-development-secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: bd-geointel 2/bd-geointel/backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: bd-geointel 2/bd-geointel/backend
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Upgrade a fresh PostGIS database
+        working-directory: bd-geointel 2/bd-geointel/backend
+        run: alembic upgrade head
+
+      - name: Verify migration chain and model drift
+        working-directory: bd-geointel 2/bd-geointel/backend
+        run: |
+          alembic heads
+          alembic current
+          alembic check
+
+      - name: Reapply migrations from base
+        working-directory: bd-geointel 2/bd-geointel/backend
+        run: |
+          alembic downgrade base
+          alembic upgrade head
+          alembic current
+          alembic check
+
+      - name: Run backend tests
+        working-directory: bd-geointel 2/bd-geointel
+        run: python -m pytest backend/tests -q
+
+  frontend:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: bd-geointel 2/bd-geointel/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: bd-geointel 2/bd-geointel
+        run: npm ci
+
+      - name: Validate source registry
+        working-directory: bd-geointel 2/bd-geointel
+        run: npm run validate:sources
+
+      - name: Run frontend tests
+        working-directory: bd-geointel 2/bd-geointel
+        run: npm test -- --run
+
+      - name: Lint
+        working-directory: bd-geointel 2/bd-geointel
+        run: npm run lint
+
+      - name: Build
+        working-directory: bd-geointel 2/bd-geointel
+        run: npm run build

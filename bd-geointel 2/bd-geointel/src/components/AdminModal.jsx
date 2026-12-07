@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, RefreshCw, Shield, X } from 'lucide-react';
 import {
+  createBulkDistrictClaims,
   createDistrictClaim,
   listDistrictClaims,
   listIntelligenceAttributes,
@@ -36,6 +37,8 @@ export default function AdminModal({
   const [quotation, setQuotation] = useState('');
   const [pageNumber, setPageNumber] = useState('');
   const [reviewNotes, setReviewNotes] = useState({});
+  const [bulkJson, setBulkJson] = useState('{"claims":[]}');
+  const [bulkConflicts, setBulkConflicts] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -124,6 +127,29 @@ export default function AdminModal({
     }
   };
 
+  const handleBulkSubmit = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    setBulkConflicts([]);
+    try {
+      const payload = JSON.parse(bulkJson);
+      const result = await createBulkDistrictClaims(accessToken, payload);
+      setBulkConflicts(result.conflicts || []);
+      setClaims((current) => [...(result.created || []), ...current]);
+      setNotice(
+        `${result.created.length} bulk candidate observations submitted; ${result.conflicts.length} conflicts flagged.`
+      );
+    } catch (submitError) {
+      setError(submitError instanceof SyntaxError
+        ? 'Bulk JSON is invalid. Provide a valid {"claims":[...]} document.'
+        : submitError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleReview = async (claimId, action) => {
     setBusy(true);
     setError('');
@@ -178,8 +204,8 @@ export default function AdminModal({
               <Shield className="h-4 w-4" />
             </div>
             <div>
-              <h3 id="district-review-title" className="text-sm font-bold text-white">District data review</h3>
-              <p className="text-[11px] text-slate-400">Submit source-backed observations for approval.</p>
+              <h3 id="district-review-title" className="text-sm font-bold text-white">Numeric observation review</h3>
+              <p className="text-[11px] text-slate-400">Submit source-backed statistics for approval and publication to the map and Copilot.</p>
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close district review"
@@ -201,6 +227,7 @@ export default function AdminModal({
           )}
 
           {canCreate ? (
+            <>
             <form onSubmit={handleSubmit} className="space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">New candidate observation</h4>
               <label className="block text-xs text-slate-300">
@@ -271,6 +298,30 @@ export default function AdminModal({
                 Submit for review
               </button>
             </form>
+            <form onSubmit={handleBulkSubmit} className="mt-4 space-y-3 border-t border-slate-800 pt-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Bulk candidate import</h4>
+              <p className="text-[10px] leading-4 text-slate-500">Submit up to 500 explicit claim objects as JSON. Imports are all-or-nothing; conflicts remain pending for review.</p>
+              <textarea
+                aria-label="Bulk claims JSON"
+                rows={8}
+                value={bulkJson}
+                onChange={(event) => setBulkJson(event.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 font-mono text-[10px] text-white"
+              />
+              {bulkConflicts.length > 0 && (
+                <div className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[10px] text-amber-200">
+                  {bulkConflicts.map((conflict) => (
+                    <p key={`${conflict.existing_claim_id}-${conflict.period_year}`}>
+                      {conflict.period_year}: existing {String(conflict.existing_value)}, incoming {String(conflict.incoming_value)}
+                    </p>
+                  ))}
+                </div>
+              )}
+              <button type="submit" disabled={busy} className="inline-flex w-full items-center justify-center rounded-lg border border-indigo-500/40 px-4 py-2.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/10 disabled:opacity-50">
+                Import candidate batch
+              </button>
+            </form>
+            </>
           ) : (
             <p className="text-xs text-slate-400">Your role can review published data but cannot create candidate observations.</p>
           )}

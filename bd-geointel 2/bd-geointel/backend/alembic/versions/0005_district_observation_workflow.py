@@ -14,6 +14,14 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    op.alter_column(
+        "alembic_version",
+        "version_num",
+        existing_type=sa.String(length=32),
+        type_=sa.String(length=64),
+        existing_nullable=False,
+    )
+
     with op.batch_alter_table("candidate_claims") as batch_op:
         batch_op.alter_column("file_id", existing_type=sa.Uuid(), nullable=True)
 

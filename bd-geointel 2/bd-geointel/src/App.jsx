@@ -12,25 +12,38 @@ import PresentationPortal, { PrototypeLogin } from './components/PresentationPor
 import { DISTRICTS_DATA } from './data/districtsData';
 import { useGeolocationTracking } from './hooks/useGeolocationTracking';
 import {
+  cleanupLocationGroupSession,
+  getLocationGroup,
   getLocationUser,
   LOCAL_ADMIN_TEST_EMAIL,
   LOCATION_ACCESS_TOKEN_KEY,
-  setLocationSharing
+  logoutLocationUser
 } from './lib/locationGroupsApi';
+import { getSupabaseClient } from './lib/supabaseClient';
 import { listPublishedObservations } from './lib/intelligenceApi';
+import { mergePublishedDistrictData } from './lib/publishedDistrictData';
 const ADMIN_ROLES = new Set(['Super Admin', 'Data Manager', 'Reviewer']);
 const getFrontendRole = (account) =>
   account.roles?.some((role) => ADMIN_ROLES.has(role)) ? 'admin' : 'viewer';
 
 const GoogleMapView = lazy(() => import('./components/GoogleMapView'));
 const ZillaKnowledgeMap = lazy(() => import('./features/district-map/DistrictMap'));
+const KnowledgeGraphWorkspace = lazy(() => import('./features/knowledge-graph/KnowledgeGraphWorkspace'));
 
 export default function App() {
   const [sessionUser, setSessionUser] = useState(null);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery'
+  );
   const [accessToken, setAccessToken] = useState(() =>
     sessionStorage.getItem(LOCATION_ACCESS_TOKEN_KEY) || ''
   );
-  const [districts, setDistricts] = useState(DISTRICTS_DATA);
+  const demoDistricts = DISTRICTS_DATA;
+  const [publishedObservations, setPublishedObservations] = useState([]);
+  const districts = useMemo(
+    () => mergePublishedDistrictData(demoDistricts, publishedObservations),
+    [demoDistricts, publishedObservations]
+  );
   const [selectedDistrict, setSelectedDistrict] = useState(null);
   const [highlightedIds, setHighlightedIds] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,6 +61,7 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [activeView, setActiveView] = useState(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.has('knowledgeGraph')) return 'knowledge-graph';
     if (params.has('zillaMap') || params.has('zilla')) return 'zilla-map';
     return ['boundary', 'district', 'upazila'].some((key) => params.has(key))
       ? 'district-map'
@@ -55,6 +69,41 @@ export default function App() {
   });
   const promptRequestId = useRef(0);
   const liveLocation = useGeolocationTracking();
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return undefined;
+    let active = true;
+    if (!accessToken) {
+      supabase.auth.getSession().then(({ data }) => {
+        if (!active) return;
+        const nextToken = data.session?.access_token || '';
+        if (nextToken) {
+          sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, nextToken);
+          setAccessToken(nextToken);
+        }
+      });
+    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === 'SIGNED_OUT') {
+        sessionStorage.removeItem(LOCATION_ACCESS_TOKEN_KEY);
+        setAccessToken('');
+        setSessionUser(null);
+        setIsPasswordRecovery(false);
+        return;
+      }
+      if (event === 'PASSWORD_RECOVERY') setIsPasswordRecovery(true);
+      if (session?.access_token) {
+        sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, session.access_token);
+        setAccessToken(session.access_token);
+      }
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     if (!accessToken || sessionUser) return undefined;
@@ -81,65 +130,33 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    listPublishedObservations()
-      .then((observations) => {
-        if (!active) return;
-        const latestByDistrictAndAttribute = new Map();
-        observations.forEach((observation) => {
-          const key = `${observation.district_code}:${observation.attribute_key}`;
-          if (!latestByDistrictAndAttribute.has(key)) {
-            latestByDistrictAndAttribute.set(key, observation);
-          }
+    const refreshPublishedObservations = () => {
+      listPublishedObservations()
+        .then((observations) => {
+          if (!active) return;
+          setPublishedObservations(observations);
+        })
+        .catch(() => {
+          if (!active) return;
+          setPublishedObservations([]);
         });
-        setDistricts((current) => current.map((district) => {
-          const normalize = (value) => value.normalize('NFC').toLowerCase();
-          const candidates = [district.id, district.name, district.bnName, ...(district.aliases || [])]
-            .map(normalize);
-          let updated = { ...district };
-          latestByDistrictAndAttribute.forEach((observation) => {
-            if (!candidates.includes(normalize(observation.district_name))) return;
-            const attributeKey = observation.attribute_key;
-            if (attributeKey === 'population') updated.population = observation.value;
-            if (attributeKey === 'literacy_rate') updated.literacyRate = observation.value;
-            if (attributeKey === 'area_km2') updated.areaKm2 = observation.value;
-            if (attributeKey === 'population_density') updated.densityKm2 = observation.value;
-            if (attributeKey === 'upazilas_count') updated.upazilasCount = observation.value;
-          });
-          return updated;
-        }));
-      })
-      .catch(() => {
-        // Published observations are optional until the backend is running.
-      });
-    return () => { active = false; };
+    };
+    refreshPublishedObservations();
+    window.addEventListener('focus', refreshPublishedObservations);
+    window.addEventListener('bd-geointel:district-content-updated', refreshPublishedObservations);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshPublishedObservations);
+      window.removeEventListener('bd-geointel:district-content-updated', refreshPublishedObservations);
+    };
   }, []);
-
-  useEffect(() => {
-    if (activeView === 'dashboard' || !locationGroup || !locationSharingUser) return undefined;
-    const member = locationGroup.members.find(
-      (candidate) => candidate.user_id === locationSharingUser.id
-    );
-    const token = sessionStorage.getItem(LOCATION_ACCESS_TOKEN_KEY);
-    if (!member?.sharing || !token) return undefined;
-
-    let active = true;
-    setLocationSharing(token, locationGroup.id, false)
-      .then((updatedGroup) => {
-        if (!active) return;
-        setLocationGroup(updatedGroup);
-        setLocationSharingNotice('Location sharing was stopped when you left the district dashboard.');
-      })
-      .catch((stopError) => {
-        if (active) {
-          setLocationSharingNotice(`Could not stop location sharing: ${stopError.message}`);
-        }
-      });
-    return () => { active = false; };
-  }, [activeView, locationGroup, locationSharingUser]);
 
   useEffect(() => {
     const handleZillaNavigation = () => {
       const params = new URLSearchParams(window.location.search);
+      if (params.has('knowledgeGraph')) {
+        setActiveView('knowledge-graph');
+      } else
       if (params.has('zillaMap') || params.has('zilla')) {
         setActiveView('zilla-map');
       } else {
@@ -246,25 +263,60 @@ export default function App() {
     if (sessionUser?.role === 'admin') setActiveView('admin');
   };
 
-  const handleSaveDistrict = (updatedDistrict) => {
-    setDistricts((previousDistricts) =>
-      previousDistricts.map((district) =>
-        district.id === updatedDistrict.id ? updatedDistrict : district
-      )
-    );
-    if (selectedDistrict?.id === updatedDistrict.id) setSelectedDistrict(updatedDistrict);
+  const handleLogin = (account) => {
+    setAccessToken(sessionStorage.getItem(LOCATION_ACCESS_TOKEN_KEY) || '');
+    setSessionUser(account);
+    if (account.isTestAccount) setActiveView('admin');
   };
 
-  if (!sessionUser) {
+  const handleApplicationSignOut = async () => {
+    const token = sessionStorage.getItem(LOCATION_ACCESS_TOKEN_KEY) || accessToken;
+    const groupId = locationGroup?.id ||
+      sessionStorage.getItem('bd-geointel-active-location-group-v1');
+    const userId = locationSharingUser?.id || sessionUser?.id;
+    try {
+      if (token && groupId && userId) {
+        let activeGroup = locationGroup?.id === groupId ? locationGroup : null;
+        if (!activeGroup) {
+          try {
+            activeGroup = await getLocationGroup(token, groupId);
+          } catch (error) {
+            if (error.status !== 404) throw error;
+          }
+        }
+        if (activeGroup) {
+          await cleanupLocationGroupSession(token, activeGroup, userId);
+        }
+      }
+
+      await logoutLocationUser();
+      sessionStorage.removeItem('bd-geointel-active-location-group-v1');
+      setAccessToken('');
+      setLocationGroup(null);
+      setLocationSharingUser(null);
+      setLocationSharingNotice('');
+      setIsLocationSharingOpen(false);
+      liveLocation.stopTracking();
+      setActiveView('presentation');
+      setSessionUser(null);
+    } catch (error) {
+      setLocationSharingNotice(`Could not safely sign out: ${error.message}`);
+      setIsLocationSharingOpen(true);
+    }
+  };
+
+  if (isPasswordRecovery) {
     return (
       <PrototypeLogin
-        onLogin={(account) => {
-          setAccessToken(sessionStorage.getItem(LOCATION_ACCESS_TOKEN_KEY) || '');
-          setSessionUser(account);
-          if (account.isTestAccount) setActiveView('admin');
-        }}
+        recoverySessionActive
+        onRecoveryComplete={() => setIsPasswordRecovery(false)}
+        onLogin={handleLogin}
       />
     );
+  }
+
+  if (!sessionUser) {
+    return <PrototypeLogin onLogin={handleLogin} />;
   }
 
   if (activeView === 'admin' && sessionUser.role === 'admin') {
@@ -272,7 +324,6 @@ export default function App() {
       <>
         <AdminDashboard
           districts={districts}
-          onSaveDistrict={handleSaveDistrict}
           isEditorOpen={isAdminOpen}
           onOpenEditor={() => setIsAdminOpen(true)}
           onCloseEditor={() => setIsAdminOpen(false)}
@@ -321,14 +372,7 @@ export default function App() {
             handleSelectDistrict(district);
             setActiveView('dashboard');
           }}
-          onSignOut={() => {
-            setActiveView('presentation');
-            sessionStorage.removeItem(LOCATION_ACCESS_TOKEN_KEY);
-            sessionStorage.removeItem('bd-geointel-active-location-group-v1');
-            setAccessToken('');
-            liveLocation.stopTracking();
-            setSessionUser(null);
-          }}
+          onSignOut={handleApplicationSignOut}
         />
         <LocationSharingPanel
           open={isLocationSharingOpen}
@@ -421,6 +465,18 @@ export default function App() {
     );
   }
 
+  if (activeView === 'knowledge-graph') {
+    return (
+      <Suspense fallback={
+        <div role="status" className="grid h-dvh place-items-center bg-slate-950 text-sm text-slate-200">
+          Loading knowledge graph…
+        </div>
+      }>
+        <KnowledgeGraphWorkspace onBackToDashboard={handleReturnToDashboard} />
+      </Suspense>
+    );
+  }
+
   if (activeView === 'google-map') {
     return (
       <Suspense fallback={
@@ -460,10 +516,20 @@ export default function App() {
         setSelectedDivision={setSelectedDivision}
         onOpenCompare={() => setIsCompareOpen(true)}
         onOpenPresentation={() => setActiveView('presentation')}
+        onOpenDistrictExplorer={() => setActiveView('dashboard')}
         activeLayer={activeLayer}
         setActiveLayer={setActiveLayer}
         onOpenAdmin={sessionUser.role === 'admin' ? handleOpenAdmin : undefined}
         onOpenDistrictMap={() => setActiveView('district-map')}
+        onOpenKnowledgeGraph={() => {
+          const params = new URLSearchParams(window.location.search);
+          params.set('knowledgeGraph', '1');
+          params.delete('zillaMap');
+          params.delete('zilla');
+          const query = params.toString();
+          window.history.pushState({ knowledgeGraph: true }, '', `${window.location.pathname}?${query}${window.location.hash}`);
+          setActiveView('knowledge-graph');
+        }}
         onOpenZillaMap={() => {
           const params = new URLSearchParams(window.location.search);
           params.set('zillaMap', '1');
@@ -473,6 +539,11 @@ export default function App() {
           setActiveView('zilla-map');
         }}
         onOpenGoogleMap={() => setActiveView('google-map')}
+        districts={districts}
+        onSelectDistrict={handleSelectDistrict}
+        currentView="dashboard"
+        user={sessionUser}
+        onLogout={handleApplicationSignOut}
       />
 
       <div className="relative flex flex-1 overflow-hidden">

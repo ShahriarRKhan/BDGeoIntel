@@ -94,6 +94,20 @@ As a Data Manager or Reviewer, I want source provenance and quality recorded so 
 - Offer `primary`, `secondary`, and `unspecified` classifications. BBS and official government publications are preferred for statistics; Wikipedia is secondary/discovery material and is not sufficient as the only support for consequential statistics.
 - Never infer that a source is verified merely because it was ingested or is from a named organization.
 
+**US-A4 — Cancel an upload or extraction**  
+As a Data Manager, I want to stop an upload or extraction that I no longer need so it does not continue processing unnoticed.
+
+- The upload screen can abort an in-flight browser transfer and explains that a request already accepted by the server may still appear in history.
+- An authorized manager can cancel queued or processing extraction; the worker must discard results if cancellation occurs during parsing.
+- Cancellation is reflected in batch/file/job status and recorded in the audit log; it does not silently delete the uploaded original.
+
+**US-A5 — Delete an uploaded file and its unused derivatives**  
+As a Data Manager, I want to permanently remove an uploaded file and derived records that are no longer in use.
+
+- Only Super Admin and Data Manager roles can delete; the UI presents an explicit confirmation and reports API failures.
+- Deletion removes the stored object, extraction output/jobs, and unreferenced source evidence and candidate claims, and writes an audit event.
+- Evidence cited by district content or referenced by published claim history remains protected until its provenance is removed through the relevant review workflow.
+
 ### Epic B — Extract and prepare evidence
 
 **US-B1 — Inspect extraction results**  

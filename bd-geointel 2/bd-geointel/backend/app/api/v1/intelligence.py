@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import (
     CurrentUser,
     DbSession,
+    get_user_roles,
     require_roles,
 )
 from app.core.config import get_settings
@@ -46,6 +47,7 @@ from app.services.district_content import (
     fetch_source_document,
     generate_content_draft,
 )
+from app.services.rag import answer_grounded_question, retrieve_context
 from app.schemas.intelligence import (
     AttributeDefinitionCreate,
     AttributeDefinitionRead,
@@ -57,6 +59,8 @@ from app.schemas.intelligence import (
     DistrictContentDraftRead,
     DistrictContentReviewCreate,
     DistrictClaimCreate,
+    BulkDistrictClaimsCreate,
+    BulkDistrictClaimsRead,
     ClaimRead,
     ClaimReviewCreate,
     DistrictRead,
@@ -64,9 +68,12 @@ from app.schemas.intelligence import (
     ObservationCitationRead,
     ObservationWithdrawCreate,
     DistrictContentWithdrawCreate,
+    RagChatCreate,
+    RagChatRead,
     SourceFileCreate,
     SourceRead,
     SourceUrlCreate,
+    SourceVerificationCreate,
 )
 
 router = APIRouter(prefix="/intelligence", tags=["intelligence"])
@@ -213,6 +220,31 @@ def _read_claim(db: Session, claim: CandidateClaim) -> ClaimRead:
     )
 
 
+@router.post("/chat", response_model=RagChatRead)
+def chat_with_grounded_intelligence(
+    payload: RagChatCreate,
+    db: DbSession,
+) -> RagChatRead:
+    districts, contexts = retrieve_context(
+        db,
+        query=payload.question,
+        district_code=payload.district_code,
+        limit=6,
+    )
+    answer = answer_grounded_question(
+        query=payload.question,
+        districts=districts,
+        contexts=contexts,
+    )
+    return RagChatRead(
+        answer=answer["answer"],
+        citations=answer["citations"],
+        district_ids=answer["district_ids"],
+        confidence=answer["confidence"],
+        refused=answer["refused"],
+    )
+
+
 @router.get("/sources", response_model=list[SourceRead])
 def list_sources(
     db: DbSession,
@@ -285,6 +317,48 @@ def create_source_from_url(
 
 
 @router.post(
+    "/sources/{source_id}/verification",
+    response_model=SourceRead,
+)
+def verify_source(
+    source_id: UUID,
+    payload: SourceVerificationCreate,
+    db: DbSession,
+    reviewer: Annotated[User, require_roles("Super Admin", "Reviewer")],
+) -> Source:
+    source = db.scalar(
+        select(Source)
+        .where(Source.id == source_id)
+        .with_for_update()
+    )
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source is unavailable.")
+    if source.verification_status != "unverified":
+        raise HTTPException(status_code=409, detail="This source has already been verified or rejected.")
+
+    source.verification_status = payload.action
+    source.verified_by_id = reviewer.id
+    source.verified_at = utc_now()
+    source.verification_notes = payload.notes.strip() if payload.notes else None
+    if payload.license_name:
+        source.license_name = payload.license_name.strip()[:256]
+    _add_audit(
+        db,
+        actor=reviewer,
+        action=f"source.{payload.action}",
+        target_type="source",
+        target_id=source.id,
+        details={
+            "notes": source.verification_notes,
+            "license_name": source.license_name,
+        },
+    )
+    db.commit()
+    db.refresh(source)
+    return source
+
+
+@router.post(
     "/sources/files/{file_id}",
     response_model=SourceRead,
     status_code=status.HTTP_201_CREATED,
@@ -298,10 +372,32 @@ def create_source_from_file(
     uploaded_file = db.get(UploadedFile, file_id)
     if uploaded_file is None:
         raise HTTPException(status_code=404, detail="Uploaded file is unavailable.")
+    batch = db.get(UploadBatch, uploaded_file.batch_id)
+    if batch is None:
+        raise HTTPException(status_code=409, detail="Uploaded file batch is unavailable.")
+    manager_roles = set(get_user_roles(db, manager))
+    if "Super Admin" not in manager_roles and batch.uploaded_by_id != manager.id:
+        raise HTTPException(
+            status_code=403,
+            detail="This uploaded file belongs to another account.",
+        )
     if uploaded_file.source_id:
         source = db.get(Source, uploaded_file.source_id)
         if source is not None:
             raise HTTPException(status_code=409, detail="This file is already registered as a source.")
+    completed_job = db.scalar(
+        select(ExtractionJob.id)
+        .where(
+            ExtractionJob.file_id == uploaded_file.id,
+            ExtractionJob.status == "completed",
+        )
+        .limit(1)
+    )
+    if uploaded_file.status != "review" or completed_job is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Wait until document extraction is complete before adding it as a source.",
+        )
     extracted = db.scalars(
         select(ExtractedContent)
         .where(ExtractedContent.file_id == uploaded_file.id)
@@ -428,10 +524,20 @@ def create_attribute(
     response_model=ClaimRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_claim(
+def create_claim_endpoint(
     payload: DistrictClaimCreate,
     db: DbSession,
     manager: Annotated[User, require_roles("Super Admin", "Data Manager")],
+) -> ClaimRead:
+    return _create_claim(db, payload, manager, commit=True)
+
+
+def _create_claim(
+    db: Session,
+    payload: DistrictClaimCreate,
+    manager: User,
+    *,
+    commit: bool,
 ) -> ClaimRead:
     district = db.get(District, payload.district_id)
     if district is None:
@@ -541,9 +647,81 @@ def create_claim(
             "source_id": str(source.id),
         },
     )
-    db.commit()
-    db.refresh(claim)
+    if commit:
+        db.commit()
+        db.refresh(claim)
     return _read_claim(db, claim)
+
+
+@router.post("/claims/bulk", response_model=BulkDistrictClaimsRead)
+def create_bulk_claims(
+    payload: BulkDistrictClaimsCreate,
+    db: DbSession,
+    manager: Annotated[User, require_roles("Super Admin", "Data Manager")],
+) -> BulkDistrictClaimsRead:
+    created: list[ClaimRead] = []
+    conflicts: list[dict[str, Any]] = []
+    seen_rows: set[tuple[UUID, UUID, int, str]] = set()
+
+    for claim_payload in payload.claims:
+        district = db.get(District, claim_payload.district_id)
+        if district is None:
+            raise HTTPException(status_code=404, detail="One or more bulk districts are unavailable.")
+        attribute = db.get(AttributeDefinition, claim_payload.attribute_id)
+        if attribute is None:
+            raise HTTPException(status_code=404, detail="One or more bulk attributes are unavailable.")
+
+        value = _attribute_value(attribute, claim_payload.value)
+        period_start = date(claim_payload.period_year, 1, 1)
+        period_end = date(claim_payload.period_year, 12, 31)
+        dedupe_key = (
+            district.id,
+            attribute.id,
+            claim_payload.period_year,
+            json.dumps(value, sort_keys=True, ensure_ascii=False),
+        )
+        if dedupe_key in seen_rows:
+            raise HTTPException(
+                status_code=409,
+                detail="Duplicate district, attribute, year, and value in bulk submission.",
+            )
+        seen_rows.add(dedupe_key)
+
+        existing = db.scalars(
+            select(CandidateClaim)
+            .where(
+                CandidateClaim.district_id == district.id,
+                CandidateClaim.attribute_id == attribute.id,
+                CandidateClaim.period_start == period_start,
+                CandidateClaim.status.in_(["pending", "published"]),
+            )
+            .order_by(CandidateClaim.created_at.desc())
+        ).all()
+        for candidate in existing:
+            if candidate.value != value:
+                conflicts.append({
+                    "existing_claim_id": str(candidate.id),
+                    "existing_value": candidate.value,
+                    "incoming_value": value,
+                    "period_year": claim_payload.period_year,
+                })
+
+        if existing:
+            for candidate in existing:
+                candidate.ambiguity_flags = {
+                    **candidate.ambiguity_flags,
+                    "bulk_conflict": True,
+                    "incoming_value": value,
+                }
+
+        claim = _create_claim(db, claim_payload, manager, commit=False)
+        created.append(claim)
+
+    db.commit()
+    return BulkDistrictClaimsRead(
+        created=created,
+        conflicts=conflicts,
+    )
 
 
 @router.get("/claims", response_model=list[ClaimRead])
@@ -580,6 +758,13 @@ def review_claim(
         raise HTTPException(status_code=403, detail="You cannot review your own statistic submission.")
     if claim.district_id is None:
         raise HTTPException(status_code=409, detail="Resolve the candidate district before review.")
+    if claim.source_id:
+        claim_source = db.get(Source, claim.source_id)
+        if claim_source is None or claim_source.verification_status != "verified":
+            raise HTTPException(
+                status_code=409,
+                detail="The claim source must be verified before publication.",
+            )
 
     if payload.action == "rejected":
         if not (payload.notes or "").strip():
@@ -688,6 +873,15 @@ def create_district_content_draft(
     source_rows = db.scalars(select(Source).where(Source.id.in_(source_ids))).all()
     if len(source_rows) != len(source_ids):
         raise HTTPException(status_code=404, detail="One or more selected sources are unavailable.")
+    rejected_source_ids = {
+        item.id for item in source_rows
+        if item.verification_status != "verified"
+    }
+    if rejected_source_ids:
+        raise HTTPException(
+            status_code=409,
+            detail="Only verified sources can be used to generate or cite district content.",
+        )
     evidence_rows = db.execute(
         select(SourceEvidence, Source)
         .join(Source, Source.id == SourceEvidence.source_id)

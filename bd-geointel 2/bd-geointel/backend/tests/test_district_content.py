@@ -1,4 +1,6 @@
 from collections.abc import Generator
+from datetime import date
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +13,24 @@ from app.api.v1 import intelligence as intelligence_api
 from app.core.config import Settings
 from app.core.database import Base
 from app.main import app
-from app.models import District, Division, Role, User, UserRole
+from app.models import (
+    AttributeDefinition,
+    CandidateClaim,
+    ClaimEvidence,
+    District,
+    Division,
+    ExtractedContent,
+    ExtractionJob,
+    ObservationEvidence,
+    PublishedObservation,
+    Role,
+    Source,
+    UploadedFile,
+    UploadBatch,
+    Unit,
+    User,
+    UserRole,
+)
 from app.services import district_content
 
 
@@ -78,6 +97,15 @@ def _auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _verify_source(client: TestClient, reviewer_token: str, source_id: str) -> None:
+    response = client.post(
+        f"/api/v1/intelligence/sources/{source_id}/verification",
+        headers=_auth(reviewer_token),
+        json={"action": "verified", "notes": "Publisher and evidence checked."},
+    )
+    assert response.status_code == 200
+
+
 def test_source_to_review_to_public_map_hides_unapproved_drafts(client, monkeypatch):
     manager_token = _register(client, "content-manager@example.org")
     reviewer_token = _register(client, "content-reviewer@example.org")
@@ -122,6 +150,7 @@ def test_source_to_review_to_public_map_hides_unapproved_drafts(client, monkeypa
     )
     assert indexed.status_code == 201
     source_id = indexed.json()["id"]
+    _verify_source(client, reviewer_token, source_id)
 
     def generate_draft(*, evidence, **_kwargs):
         return {
@@ -207,6 +236,7 @@ def test_content_revision_supersession_and_withdrawal_are_audited(client, monkey
         json={"url": "https://bbs.gov.bd/reports/sylhet", "source_tier": "primary"},
     )
     assert source.status_code == 201
+    _verify_source(client, reviewer_token, source.json()["id"])
     monkeypatch.setattr(
         intelligence_api,
         "generate_content_draft",
@@ -369,6 +399,7 @@ def test_numeric_claim_requires_evidence_and_withdrawn_values_are_not_public(cli
     )
     assert submitted.status_code == 201
     assert submitted.json()["submitted_by_id"] == me.json()["id"]
+    _verify_source(client, reviewer_token, submitted.json()["source_id"])
     own_review = client.post(
         f"/api/v1/intelligence/claims/{submitted.json()['id']}/review",
         headers=_auth(author_token),
@@ -438,6 +469,304 @@ def test_numeric_claim_requires_evidence_and_withdrawn_values_are_not_public(cli
     coverage = client.get("/api/v1/intelligence/reports/district-coverage", headers=_auth(reviewer_token))
     assert coverage.status_code == 200
     assert coverage.json()[0]["published_numeric_observations"] == 0
+
+
+def test_uploaded_file_source_requires_ownership_and_completed_extraction(client):
+    owner_token = _register(client, "source-owner@example.org")
+    other_token = _register(client, "source-other@example.org")
+    _assign_role(client, "source-owner@example.org", "Data Manager")
+    _assign_role(client, "source-other@example.org", "Data Manager")
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+    try:
+        owner = db.scalar(select(User).where(User.email == "source-owner@example.org"))
+        batch = UploadBatch(uploaded_by_id=owner.id, status="review")
+        db.add(batch)
+        db.flush()
+        uploaded = UploadedFile(
+            batch_id=batch.id,
+            original_name="verified.csv",
+            storage_key="private/verified.csv",
+            media_type="text/csv",
+            size_bytes=12,
+            sha256="a" * 64,
+            status="review",
+        )
+        db.add(uploaded)
+        db.flush()
+        db.add(ExtractionJob(
+            file_id=uploaded.id,
+            status="completed",
+            attempts=1,
+        ))
+        db.add(ExtractedContent(
+            file_id=uploaded.id,
+            content_type="text",
+            sequence_number=1,
+            content_text="Verified source evidence.",
+        ))
+        db.commit()
+        file_id = uploaded.id
+    finally:
+        db_generator.close()
+
+    forbidden = client.post(
+        f"/api/v1/intelligence/sources/files/{file_id}",
+        headers=_auth(other_token),
+        json={"title": "Cross-account source", "source_tier": "primary"},
+    )
+    assert forbidden.status_code == 403
+
+    allowed = client.post(
+        f"/api/v1/intelligence/sources/files/{file_id}",
+        headers=_auth(owner_token),
+        json={"title": "Owner source", "source_tier": "primary"},
+    )
+    assert allowed.status_code == 201
+    assert allowed.json()["title"] == "Owner source"
+
+
+def test_source_verification_and_freshness(client, monkeypatch):
+    manager_token = _register(client, "source-verifier-manager@example.org")
+    reviewer_token = _register(client, "source-verifier-reviewer@example.org")
+    _assign_role(client, "source-verifier-manager@example.org", "Data Manager")
+    _assign_role(client, "source-verifier-reviewer@example.org", "Reviewer")
+
+    monkeypatch.setattr(
+        intelligence_api,
+        "fetch_source_document",
+        lambda _url: (
+            "Verified report",
+            "https://example.org/report",
+            [{"sequence_number": 1, "quotation": "Evidence text."}],
+        ),
+    )
+    source = client.post(
+        "/api/v1/intelligence/sources/urls",
+        headers=_auth(manager_token),
+        json={"url": "https://example.org/report", "source_tier": "primary"},
+    )
+    assert source.status_code == 201
+    source_id = source.json()["id"]
+
+    forbidden = client.post(
+        f"/api/v1/intelligence/sources/{source_id}/verification",
+        headers=_auth(manager_token),
+        json={"action": "verified"},
+    )
+    assert forbidden.status_code == 403
+
+    verified = client.post(
+        f"/api/v1/intelligence/sources/{source_id}/verification",
+        headers=_auth(reviewer_token),
+        json={"action": "verified", "notes": "Publisher and evidence checked."},
+    )
+    assert verified.status_code == 200
+    assert verified.json()["verification_status"] == "verified"
+    assert verified.json()["verified_by_id"]
+    assert verified.json()["verification_notes"] == "Publisher and evidence checked."
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+    try:
+        source_row = db.get(Source, UUID(source.json()["id"]))
+        assert source_row is not None
+        source_row.url = "https://example.org/report"
+        db.commit()
+    finally:
+        db_generator.close()
+
+    from app.tasks import check_source_url
+    monkeypatch.setattr(
+        "app.tasks._validate_public_url",
+        lambda _url: None,
+    )
+
+    class HealthyResponse:
+        status_code = 200
+
+    class HealthyClient:
+        def __init__(self, *_args, **_kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+        def get(self, _url):
+            return HealthyResponse()
+
+    monkeypatch.setattr("app.tasks.httpx.Client", HealthyClient)
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+    try:
+        source_row = db.get(Source, UUID(source.json()["id"]))
+        health_status, http_status = check_source_url(source_row)
+        assert health_status == "healthy"
+        assert http_status == 200
+    finally:
+        db_generator.close()
+
+
+def test_bulk_claim_import_detects_duplicate_and_conflict(client):
+    manager_token = _register(client, "bulk-manager@example.org")
+    reviewer_token = _register(client, "bulk-reviewer@example.org")
+    _assign_role(client, "bulk-manager@example.org", "Data Manager")
+    _assign_role(client, "bulk-reviewer@example.org", "Reviewer")
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+    try:
+        division = Division(code="BU", name="Bulk Division")
+        db.add(division)
+        db.flush()
+        district = District(code="B001", division_id=division.id, name="Bulk District")
+        db.add(district)
+        db.flush()
+        unit = Unit(code="bulk_people", name="People", symbol="people")
+        db.add(unit)
+        db.flush()
+        attribute = AttributeDefinition(
+            key="bulk_population",
+            name="Bulk Population",
+            value_type="integer",
+            default_unit_id=unit.id,
+        )
+        db.add(attribute)
+        db.flush()
+        db.commit()
+        district_id = district.id
+        attribute_id = attribute.id
+    finally:
+        db_generator.close()
+
+    def claim(value):
+        return {
+            "district_id": str(district_id),
+            "attribute_id": str(attribute_id),
+            "value": value,
+            "period_year": 2024,
+            "source_title": "BBS bulk report",
+            "source_url": "https://example.org/bulk-report",
+            "evidence": [{"quotation": f"Bulk population evidence: {value}", "page_number": 3}],
+        }
+
+    first = client.post(
+        "/api/v1/intelligence/claims/bulk",
+        headers=_auth(manager_token),
+        json={"claims": [claim(1000)]},
+    )
+    assert first.status_code == 200, first.json()
+    assert len(first.json()["created"]) == 1
+    assert first.json()["conflicts"] == []
+
+    conflict = client.post(
+        "/api/v1/intelligence/claims/bulk",
+        headers=_auth(manager_token),
+        json={"claims": [claim(1001)]},
+    )
+    assert conflict.status_code == 200
+    assert len(conflict.json()["conflicts"]) == 1
+    assert conflict.json()["conflicts"][0]["existing_value"] == 1000
+    assert conflict.json()["conflicts"][0]["incoming_value"] == 1001
+
+    duplicate = client.post(
+        "/api/v1/intelligence/claims/bulk",
+        headers=_auth(manager_token),
+        json={"claims": [claim(1002), claim(1002)]},
+    )
+    assert duplicate.status_code == 409
+    assert "Duplicate" in duplicate.json()["detail"]
+
+
+def test_rag_chat_refuses_without_verified_evidence(client):
+    response = client.post(
+        "/api/v1/intelligence/chat",
+        json={"question": "What is Jashore population?"},
+    )
+    assert response.status_code == 200
+    assert response.json()["refused"] is True
+    assert response.json()["citations"] == []
+    assert "don't have verified" in response.json()["answer"]
+
+
+def test_rag_chat_retrieves_only_verified_published_observations(client):
+    reviewer_token = _register(client, "rag-reviewer@example.org")
+    _assign_role(client, "rag-reviewer@example.org", "Reviewer")
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+    try:
+        division = Division(code="KU", name="Khulna")
+        db.add(division)
+        db.flush()
+        district = District(code="4042", division_id=division.id, name="Jashore")
+        db.add(district)
+        db.flush()
+        attribute = AttributeDefinition(
+            key="population",
+            name="Population",
+            value_type="integer",
+        )
+        db.add(attribute)
+        db.flush()
+        source = Source(
+            title="BBS census",
+            organization="BBS",
+            url="https://bbs.gov.bd/census",
+            source_tier="primary",
+            verification_status="verified",
+        )
+        db.add(source)
+        db.flush()
+        reviewer = db.scalar(select(User).where(User.email == "rag-reviewer@example.org"))
+        observation = PublishedObservation(
+            district_id=district.id,
+            attribute_id=attribute.id,
+            source_id=source.id,
+            value=2871374,
+            period_start=date(2022, 1, 1),
+            published_by_id=reviewer.id,
+            status="published",
+        )
+        db.add(observation)
+        db.flush()
+        claim = CandidateClaim(
+            district_id=district.id,
+            attribute_id=attribute.id,
+            source_id=source.id,
+            value=2871374,
+            period_start=date(2022, 1, 1),
+            status="published",
+            submitted_by_id=reviewer.id,
+        )
+        db.add(claim)
+        db.flush()
+        evidence = ClaimEvidence(
+            claim_id=claim.id,
+            quotation="Jashore population was 2,871,374.",
+            page_number=12,
+        )
+        db.add(evidence)
+        db.flush()
+        db.add(ObservationEvidence(
+            observation_id=observation.id,
+            evidence_id=evidence.id,
+        ))
+        db.commit()
+        district_code = district.code
+    finally:
+        db_generator.close()
+
+    response = client.post(
+        "/api/v1/intelligence/chat",
+        json={"question": "What is Jashore population?", "district_code": district_code},
+    )
+    assert response.status_code == 200
+    assert response.json()["refused"] is False
+    assert "Jashore" in response.json()["answer"]
+    assert response.json()["citations"][0]["source_title"] == "BBS census"
+    assert response.json()["citations"][0]["page_number"] == 12
 
 
 def test_source_ingestion_rejects_private_ip_ranges(monkeypatch):

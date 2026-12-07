@@ -1,3 +1,5 @@
+import { getSupabaseClient } from './supabaseClient';
+
 export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
 ).replace(/\/+$/, '');
@@ -29,24 +31,91 @@ async function request(path, { token, ...options } = {}) {
     } catch {
       // Use the status-based message if the server response is not JSON.
     }
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = response.status;
+    throw error;
   }
   if (response.status === 204) return null;
   return response.json();
 }
 
-export function registerLocationUser({ email, displayName, password }) {
+export async function registerLocationUser({ email, displayName, password }) {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const cleanEmail = email.trim();
+    const cleanName = displayName.trim();
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: { display_name: cleanName },
+        emailRedirectTo: window.location.origin
+      }
+    });
+    if (error) throw new Error(error.message);
+    return {
+      id: data.user?.id || '',
+      email: data.user?.email || cleanEmail,
+      display_name: cleanName,
+      access_token: data.session?.access_token || '',
+      requiresEmailConfirmation: !data.session
+    };
+  }
   return request('/auth/register', {
     method: 'POST',
     body: { email, display_name: displayName, password }
   });
 }
 
-export function loginLocationUser({ email, password }) {
+export async function loginLocationUser({ email, password }) {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password
+    });
+    if (error) throw new Error(error.message);
+    if (!data.session?.access_token) {
+      throw new Error('Sign-in did not return an active session. Confirm your email if required.');
+    }
+    return {
+      access_token: data.session.access_token,
+      token_type: 'bearer',
+      user: data.user
+    };
+  }
   return request('/auth/token', {
     method: 'POST',
     body: new URLSearchParams({ username: email, password })
   });
+}
+
+export async function requestLocationPasswordReset(email) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error('Password recovery is available only when Supabase Auth is configured.');
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: window.location.origin
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function updateLocationPassword(password) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error('Password recovery is available only when Supabase Auth is configured.');
+  }
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw new Error(error.message);
+}
+
+export async function logoutLocationUser() {
+  sessionStorage.removeItem(LOCATION_ACCESS_TOKEN_KEY);
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    await supabase.auth.signOut({ scope: 'local' });
+  }
 }
 
 export function createLocalAdminTestSession() {
@@ -119,6 +188,18 @@ export function endLocationGroup(token, groupId) {
     token,
     method: 'DELETE'
   });
+}
+
+export async function cleanupLocationGroupSession(token, group, userId) {
+  const member = group?.members.find((candidate) => candidate.user_id === userId);
+  if (!member) return;
+
+  if (member.sharing) await setLocationSharing(token, group.id, false);
+  if (group.creator_id === userId) {
+    await endLocationGroup(token, group.id);
+  } else {
+    await leaveLocationGroup(token, group.id);
+  }
 }
 
 export function subscribeLocationGroup(token, groupId, onGroup, onStatus = () => {}) {

@@ -6,9 +6,17 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } fro
 
 export default function DistrictProfile({ district, onClose, onCompare, onAskAboutDistrict }) {
   if (!district) return null;
+  const publishedAttributes = district._publishedAttributes || {};
+  const publishedCount = Object.keys(publishedAttributes).length;
+  const prototypeCount = (district._prototypeAttributes || []).length;
 
   return (
     <div className="h-full flex flex-col bg-slate-900 border-l border-slate-800 text-slate-100 overflow-y-auto">
+      <div className="border-b border-slate-800 bg-slate-950/50 px-4 py-2 text-[10px] leading-4 text-slate-400" role="status">
+        {publishedCount > 0
+          ? `Mixed data view: ${publishedCount} published backend attribute${publishedCount === 1 ? '' : 's'} and ${prototypeCount} bundled prototype attribute${prototypeCount === 1 ? '' : 's'}`
+          : 'Prototype data view: published backend attributes are unavailable'}
+      </div>
       {/* Header */}
       <div className="p-4 border-b border-slate-800 bg-slate-900/60 sticky top-0 backdrop-blur z-20 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
@@ -51,6 +59,9 @@ export default function DistrictProfile({ district, onClose, onCompare, onAskAbo
             <div className="text-[10px] text-slate-400">
               Density: {district.densityKm2.toLocaleString()}/km²
             </div>
+            {publishedAttributes.population && (
+              <div className="mt-1 text-[9px] text-emerald-400">Published observation</div>
+            )}
           </div>
 
           <div className="bg-slate-800/60 border border-slate-700/60 rounded-xl p-3">

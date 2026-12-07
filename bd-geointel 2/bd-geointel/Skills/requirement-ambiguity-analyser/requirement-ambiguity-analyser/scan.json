@@ -1,0 +1,2695 @@
+{
+  "source": "E:\\Varsity\\9th\\Capstone\\geointv3\\BD_GeoIntel_Live_Location_Requirements_and_Copilot_Prompt.md",
+  "stats": {
+    "units": 219,
+    "units_with_signals": 50,
+    "user_stories": 0,
+    "narrative_sentences_skipped": 71,
+    "duplicate_ids": [],
+    "signals_by_code": {
+      "ACT": 4,
+      "MOD": 13,
+      "NFR": 13,
+      "REF": 2,
+      "REL": 1,
+      "SCP": 14,
+      "TMP": 5,
+      "VAG": 9
+    }
+  },
+  "units": [
+    {
+      "id": "R-001",
+      "section": "1. Objective",
+      "line": 7,
+      "text": "Personal live location: users can view their current GPS position and switch between supported map visualization modes.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-002",
+      "section": "1. Objective",
+      "line": 8,
+      "text": "Multi-person live location sharing: authorized members of a temporary group can see one another's shared live positions on the same map.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        },
+        {
+          "code": "REF",
+          "term": "the same",
+          "note": "back-reference that may be unclear",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-003",
+      "section": "Example scenario",
+      "line": 14,
+      "text": "Changing the map layer must not interrupt GPS tracking or group synchronization.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-004",
+      "section": "2. Project Context",
+      "line": 22,
+      "text": "React 18, Vite, JavaScript",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-005",
+      "section": "2. Project Context",
+      "line": 23,
+      "text": "Tailwind CSS 3",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-006",
+      "section": "2. Project Context",
+      "line": 24,
+      "text": "Leaflet and React-Leaflet 4",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-007",
+      "section": "2. Project Context",
+      "line": 25,
+      "text": "GeoJSON, EPSG:4326",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-008",
+      "section": "2. Project Context",
+      "line": 26,
+      "text": "Recharts and lucide-react",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-009",
+      "section": "2. Project Context",
+      "line": 27,
+      "text": "Existing district data: src/data/districtsData.js",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-010",
+      "section": "2. Project Context",
+      "line": 28,
+      "text": "Existing interactive Bangladesh district-information map",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-011",
+      "section": "2. Project Context",
+      "line": 30,
+      "text": "These details are initial context, not proof of the current repository state. Copilot must inspect the actual repository before making changes.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "REF",
+          "term": "These",
+          "note": "sentence starts with a pronoun - check the referent",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-012",
+      "section": "FR-01 — Personal live location",
+      "line": 38,
+      "text": "Request browser/device location permission only after an explicit user action.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-013",
+      "section": "FR-01 — Personal live location",
+      "line": 39,
+      "text": "Display the user's current position using a distinctive marker.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-014",
+      "section": "FR-01 — Personal live location",
+      "line": 40,
+      "text": "Update the marker as the user moves.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-015",
+      "section": "FR-01 — Personal live location",
+      "line": 41,
+      "text": "Show location accuracy, last-updated time, and tracking status.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-016",
+      "section": "FR-01 — Personal live location",
+      "line": 42,
+      "text": "Provide Start Tracking, Stop Tracking, and Recenter on Me controls.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-017",
+      "section": "FR-01 — Personal live location",
+      "line": 43,
+      "text": "Handle denied permission, unavailable GPS, timeouts, unsupported APIs, and stale readings.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-018",
+      "section": "FR-01 — Personal live location",
+      "line": 44,
+      "text": "Clear geolocation watchers when tracking stops or the relevant component unmounts.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-019",
+      "section": "FR-01 — Personal live location",
+      "line": 45,
+      "text": "Avoid duplicate watchers and unnecessary re-renders.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-020",
+      "section": "FR-01 — Personal live location",
+      "line": 46,
+      "text": "Preserve existing district-map behavior.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-021",
+      "section": "FR-02 — Map visualization modes",
+      "line": 52,
+      "text": "Standard street/road map",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "VAG",
+          "term": "Standard",
+          "note": "vague or subjective term with no measurable criterion",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-022",
+      "section": "FR-02 — Map visualization modes",
+      "line": 53,
+      "text": "Satellite imagery",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-023",
+      "section": "FR-02 — Map visualization modes",
+      "line": 54,
+      "text": "Hybrid satellite imagery with labels",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-024",
+      "section": "FR-02 — Map visualization modes",
+      "line": 55,
+      "text": "Optional traffic overlay",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-025",
+      "section": "FR-02 — Map visualization modes",
+      "line": 59,
+      "text": "Switch modes without losing live-location or participant markers.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-026",
+      "section": "FR-02 — Map visualization modes",
+      "line": 60,
+      "text": "Preserve map center and zoom during layer changes.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-027",
+      "section": "FR-02 — Map visualization modes",
+      "line": 61,
+      "text": "Provide required attribution and follow provider usage terms.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-028",
+      "section": "FR-02 — Map visualization modes",
+      "line": 62,
+      "text": "Keep tile URLs and public configuration configurable.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-029",
+      "section": "FR-02 — Map visualization modes",
+      "line": 63,
+      "text": "Verify whether the provider permits the intended use.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-030",
+      "section": "FR-02 — Map visualization modes",
+      "line": 64,
+      "text": "Clearly show unavailable layers.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-031",
+      "section": "FR-02 — Map visualization modes",
+      "line": 65,
+      "text": "Never fabricate traffic conditions or label simulated data as live.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "Never",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-032",
+      "section": "FR-02 — Map visualization modes",
+      "line": 67,
+      "text": "Provider access, quotas, licensing, and attribution requirements must be checked.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "ACT",
+          "term": "must be checked",
+          "note": "passive voice with no actor",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-033",
+      "section": "FR-03 — Multi-person live location sharing",
+      "line": 71,
+      "text": "Allow an authorized user to create a temporary location-sharing group.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-034",
+      "section": "FR-03 — Multi-person live location sharing",
+      "line": 72,
+      "text": "Provide a shareable invitation link or sufficiently unpredictable invitation code.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-035",
+      "section": "FR-03 — Multi-person live location sharing",
+      "line": 73,
+      "text": "Allow invitees to join through a validated invitation.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-036",
+      "section": "FR-03 — Multi-person live location sharing",
+      "line": 74,
+      "text": "Each authorized participant sees their own position and the latest shared position of every other authorized active member.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "every",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-037",
+      "section": "FR-03 — Multi-person live location sharing",
+      "line": 75,
+      "text": "In a five-person group, each participant should see up to four other participants.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "should",
+          "note": "weak or optional modal - is this mandatory?",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-038",
+      "section": "FR-03 — Multi-person live location sharing",
+      "line": 76,
+      "text": "Use distinct markers and participant names or initials.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "and ... or",
+          "note": "mixes 'and' with 'or' without grouping",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-039",
+      "section": "FR-03 — Multi-person live location sharing",
+      "line": 77,
+      "text": "Display a participant list with location and connection status.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-040",
+      "section": "FR-03 — Multi-person live location sharing",
+      "line": 78,
+      "text": "Update markers in near real time without reloading the page.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "TMP",
+          "term": "near real time",
+          "note": "unbounded time expression",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-041",
+      "section": "FR-03 — Multi-person live location sharing",
+      "line": 79,
+      "text": "Do not publish locations unless the participant has explicitly enabled sharing.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-042",
+      "section": "FR-04 — Group lifecycle",
+      "line": 83,
+      "text": "Create a group.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-043",
+      "section": "FR-04 — Group lifecycle",
+      "line": 84,
+      "text": "Join a group using a valid invitation.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-044",
+      "section": "FR-04 — Group lifecycle",
+      "line": 85,
+      "text": "Leave a group at any time.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "any",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-045",
+      "section": "FR-04 — Group lifecycle",
+      "line": 86,
+      "text": "Allow the group creator to end the group.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-046",
+      "section": "FR-04 — Group lifecycle",
+      "line": 87,
+      "text": "Support invitation expiration and revocation.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-047",
+      "section": "FR-04 — Group lifecycle",
+      "line": 88,
+      "text": "Enforce configurable group membership limits.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-048",
+      "section": "FR-04 — Group lifecycle",
+      "line": 89,
+      "text": "Prevent revoked or expired invitations from being reused.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-049",
+      "section": "FR-04 — Group lifecycle",
+      "line": 90,
+      "text": "Define group and location retention/deletion behavior.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-050",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 94,
+      "text": "Location sharing is opt-in and visibly indicated.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-051",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 95,
+      "text": "Participants can stop sharing or leave at any time.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        },
+        {
+          "code": "SCP",
+          "term": "any",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-052",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 96,
+      "text": "Only authorized group members may read that group's shared locations.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "may",
+          "note": "weak or optional modal - is this mandatory?",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-053",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 97,
+      "text": "Enforce authorization on the backend, not only in the frontend.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-054",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 98,
+      "text": "Do not expose precise locations through public endpoints.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-055",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 99,
+      "text": "Avoid unnecessary logging of exact coordinates.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-056",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 100,
+      "text": "Protect service secrets; never put privileged credentials in frontend environment variables.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "never",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-057",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 101,
+      "text": "Validate group IDs, membership changes, and location payloads.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-058",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 102,
+      "text": "Rate-limit sensitive operations where supported.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-059",
+      "section": "FR-05 — Privacy and authorization",
+      "line": 103,
+      "text": "Stop publishing when sharing is disabled, a member leaves, or membership is revoked.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-060",
+      "section": "FR-06 — Real-time reliability",
+      "line": 107,
+      "text": "Handle network interruptions and reconnections.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-061",
+      "section": "FR-06 — Real-time reliability",
+      "line": 108,
+      "text": "Reconcile state after reconnecting rather than assuming every event was received.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "every",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-062",
+      "section": "FR-06 — Real-time reliability",
+      "line": 109,
+      "text": "Handle duplicate messages and out-of-order updates safely.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-063",
+      "section": "FR-06 — Real-time reliability",
+      "line": 110,
+      "text": "Use server timestamps or reliable ordering metadata when appropriate.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "VAG",
+          "term": "appropriate",
+          "note": "vague or subjective term with no measurable criterion",
+          "confidence": "high"
+        },
+        {
+          "code": "NFR",
+          "term": "reliable",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-064",
+      "section": "FR-06 — Real-time reliability",
+      "line": 111,
+      "text": "Mark outdated locations as stale, not live.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-065",
+      "section": "FR-06 — Real-time reliability",
+      "line": 112,
+      "text": "Distinguish active, stale, offline, and unknown states.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-066",
+      "section": "FR-06 — Real-time reliability",
+      "line": 113,
+      "text": "Throttle updates using configurable intervals and movement thresholds.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-067",
+      "section": "FR-06 — Real-time reliability",
+      "line": 114,
+      "text": "Clean up subscriptions, timers, and geolocation watchers.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "VAG",
+          "term": "Clean",
+          "note": "vague or subjective term with no measurable criterion",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-068",
+      "section": "FR-07 — Responsive interface",
+      "line": 120,
+      "text": "Map-layer selector",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-069",
+      "section": "FR-07 — Responsive interface",
+      "line": 121,
+      "text": "My Location controls",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-070",
+      "section": "FR-07 — Responsive interface",
+      "line": 122,
+      "text": "Create Group and Join Group controls",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-071",
+      "section": "FR-07 — Responsive interface",
+      "line": 123,
+      "text": "Copy/share invitation action",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-072",
+      "section": "FR-07 — Responsive interface",
+      "line": 124,
+      "text": "Participant list",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-073",
+      "section": "FR-07 — Responsive interface",
+      "line": 125,
+      "text": "Start Sharing and Stop Sharing controls",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-074",
+      "section": "FR-07 — Responsive interface",
+      "line": 126,
+      "text": "Leave Group and End Group actions",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-075",
+      "section": "FR-07 — Responsive interface",
+      "line": 127,
+      "text": "Clear permission, network, and invitation error messages",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-076",
+      "section": "FR-07 — Responsive interface",
+      "line": 128,
+      "text": "Responsive mobile and desktop layouts",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "NFR",
+          "term": "Responsive",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "NFR-01",
+      "section": "4. Non-Functional Requirements",
+      "line": 138,
+      "text": "Security Backend-enforced group membership and location access controls",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "NFR",
+          "term": "Security",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "NFR-02",
+      "section": "4. Non-Functional Requirements",
+      "line": 139,
+      "text": "Reliability Safe handling of reconnects, duplicate events, and out-of-order updates",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "NFR",
+          "term": "Reliability",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "NFR-03",
+      "section": "4. Non-Functional Requirements",
+      "line": 140,
+      "text": "Maintainability Separate modules for geolocation, map layers, group management, and real-time transport",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "TMP",
+          "term": "real-time",
+          "note": "unbounded time expression",
+          "confidence": "high"
+        },
+        {
+          "code": "NFR",
+          "term": "Maintainability",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "NFR-04",
+      "section": "4. Non-Functional Requirements",
+      "line": 141,
+      "text": "Cost Prefer open-source tools and free tiers; document quotas and unavoidable costs",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "NFR-05",
+      "section": "4. Non-Functional Requirements",
+      "line": 142,
+      "text": "Performance Throttled updates, limited unnecessary rendering, and appropriate subscriptions",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "VAG",
+          "term": "appropriate",
+          "note": "vague or subjective term with no measurable criterion",
+          "confidence": "high"
+        },
+        {
+          "code": "NFR",
+          "term": "Performance",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "NFR-06",
+      "section": "4. Non-Functional Requirements",
+      "line": 143,
+      "text": "Compatibility Existing district map and other features continue to work",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "NFR",
+          "term": "Compatibility",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "NFR-07",
+      "section": "4. Non-Functional Requirements",
+      "line": 144,
+      "text": "Transparency Accurate status indicators; no fabricated locations, traffic, or success claims",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-077",
+      "section": "5. Acceptance Tests",
+      "line": 154,
+      "text": "A user can start and stop personal GPS tracking.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-078",
+      "section": "5. Acceptance Tests",
+      "line": 155,
+      "text": "Permission denial and unavailable GPS produce understandable messages.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-079",
+      "section": "5. Acceptance Tests",
+      "line": 156,
+      "text": "Geolocation watchers are cleaned up correctly.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-080",
+      "section": "5. Acceptance Tests",
+      "line": 157,
+      "text": "Street, satellite, hybrid, and supported traffic layers can be switched without losing location markers.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        },
+        {
+          "code": "ACT",
+          "term": "can be switched",
+          "note": "passive voice with no actor",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-081",
+      "section": "5. Acceptance Tests",
+      "line": 158,
+      "text": "A user can create a temporary group and invite others.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-082",
+      "section": "5. Acceptance Tests",
+      "line": 159,
+      "text": "Five authorized participants can see one another's latest shared positions.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-083",
+      "section": "5. Acceptance Tests",
+      "line": 160,
+      "text": "Location changes appear without a page reload.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-084",
+      "section": "5. Acceptance Tests",
+      "line": 161,
+      "text": "A user outside the group cannot read its locations or subscribe to its updates.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-085",
+      "section": "5. Acceptance Tests",
+      "line": 162,
+      "text": "Revoked or expired invitations cannot be used to join.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-086",
+      "section": "5. Acceptance Tests",
+      "line": 163,
+      "text": "Stopping sharing stops publishing new positions.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-087",
+      "section": "5. Acceptance Tests",
+      "line": 164,
+      "text": "Leaving a group removes access to its shared locations.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-088",
+      "section": "5. Acceptance Tests",
+      "line": 165,
+      "text": "Stale and offline participants are clearly identified.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-089",
+      "section": "5. Acceptance Tests",
+      "line": 166,
+      "text": "Network reconnection restores authorized current group state.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-090",
+      "section": "5. Acceptance Tests",
+      "line": 167,
+      "text": "Duplicate and out-of-order updates do not corrupt displayed state.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-091",
+      "section": "5. Acceptance Tests",
+      "line": 168,
+      "text": "The existing district map and interactions continue working.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-092",
+      "section": "5. Acceptance Tests",
+      "line": 169,
+      "text": "Mobile and desktop interfaces remain usable.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "NFR",
+          "term": "usable",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-093",
+      "section": "5. Acceptance Tests",
+      "line": 170,
+      "text": "Lint, build, unit, and integration test results are recorded accurately.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-094",
+      "section": "Mandatory engineering rules",
+      "line": 194,
+      "text": "Preserve existing functionality, design, district data, routing, and architecture.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-095",
+      "section": "Mandatory engineering rules",
+      "line": 195,
+      "text": "Do not rebuild the application or migrate mapping libraries without demonstrated technical necessity.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-096",
+      "section": "Mandatory engineering rules",
+      "line": 196,
+      "text": "Inspect relevant files and dependencies before selecting implementation details.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-097",
+      "section": "Mandatory engineering rules",
+      "line": 197,
+      "text": "Prefer free/open-source solutions and free tiers, but verify current quotas, licensing, and terms.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-098",
+      "section": "Mandatory engineering rules",
+      "line": 198,
+      "text": "Never fabricate live traffic, satellite imagery, locations, or API responses.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "Never",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-099",
+      "section": "Mandatory engineering rules",
+      "line": 199,
+      "text": "Keep secrets server-side. Never expose privileged credentials in Vite environment variables.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "Never",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-100",
+      "section": "Mandatory engineering rules",
+      "line": 200,
+      "text": "Obtain explicit consent before tracking or sharing a location.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-101",
+      "section": "Mandatory engineering rules",
+      "line": 201,
+      "text": "Enforce group authorization on the backend.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-102",
+      "section": "Mandatory engineering rules",
+      "line": 202,
+      "text": "Work incrementally. Do not attempt every phase simultaneously.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "every",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-103",
+      "section": "Mandatory engineering rules",
+      "line": 203,
+      "text": "Minimize token use: inspect relevant files, avoid dumping entire source files, summarize findings, and make focused patches.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "REL",
+          "term": "Minimize",
+          "note": "comparison or change with no baseline or amount",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-104",
+      "section": "Mandatory engineering rules",
+      "line": 204,
+      "text": "Do not replace working files wholesale when a targeted edit is sufficient.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "VAG",
+          "term": "sufficient",
+          "note": "vague or subjective term with no measurable criterion",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-105",
+      "section": "Mandatory engineering rules",
+      "line": 205,
+      "text": "Never claim implementation or tests succeeded unless verified.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "Never",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-106",
+      "section": "Mandatory engineering rules",
+      "line": 206,
+      "text": "If an architectural choice cannot be safely resolved, explain the options and ask only the necessary question.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-107",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 212,
+      "text": "package.json and lockfile",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-108",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 213,
+      "text": "Application entry points and existing map components",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-109",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 214,
+      "text": "Map initialization, tile URLs, attribution, and layer controls",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-110",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 215,
+      "text": "Routing, state management, authentication, and backend integrations",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-111",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 216,
+      "text": "Environment-variable conventions and tests",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-112",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 220,
+      "text": "Verified architecture and relevant file paths",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-113",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 221,
+      "text": "Existing capabilities that can be reused",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        },
+        {
+          "code": "ACT",
+          "term": "can be reused",
+          "note": "passive voice with no actor",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-114",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 222,
+      "text": "Missing capabilities",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-115",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 223,
+      "text": "Recommended minimal architecture",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-116",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 224,
+      "text": "Cost-conscious backend and map-provider options, including security implications",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "NFR",
+          "term": "security",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-117",
+      "section": "Phase 0 — Inspect and plan (read-only)",
+      "line": 225,
+      "text": "Expected files to change and a sequential plan",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-118",
+      "section": "Phase 1 — Personal live location",
+      "line": 233,
+      "text": "Request permission only after explicit user action.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-119",
+      "section": "Phase 1 — Personal live location",
+      "line": 234,
+      "text": "Use the browser Geolocation API and watchPosition.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-120",
+      "section": "Phase 1 — Personal live location",
+      "line": 235,
+      "text": "Display a distinctive marker and optional accuracy circle.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-121",
+      "section": "Phase 1 — Personal live location",
+      "line": 236,
+      "text": "Show tracking status, accuracy, and last-updated time.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-122",
+      "section": "Phase 1 — Personal live location",
+      "line": 237,
+      "text": "Provide Start Tracking, Stop Tracking, and Recenter on Me.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-123",
+      "section": "Phase 1 — Personal live location",
+      "line": 238,
+      "text": "Handle permission denial, unavailable GPS, timeouts, unsupported APIs, and stale readings.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-124",
+      "section": "Phase 1 — Personal live location",
+      "line": 239,
+      "text": "Clear watchers on stop and unmount.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-125",
+      "section": "Phase 1 — Personal live location",
+      "line": 240,
+      "text": "Avoid duplicate watchers and excessive renders.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-126",
+      "section": "Phase 1 — Personal live location",
+      "line": 241,
+      "text": "Preserve map center, zoom, district interactions, and existing markers.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-127",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 251,
+      "text": "Standard street map",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "VAG",
+          "term": "Standard",
+          "note": "vague or subjective term with no measurable criterion",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-128",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 252,
+      "text": "Satellite imagery",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-129",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 253,
+      "text": "Hybrid imagery with labels",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-130",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 254,
+      "text": "Optional traffic overlay",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-131",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 258,
+      "text": "Preserve all location and group markers while switching layers.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "all",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-132",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 259,
+      "text": "Preserve map center and zoom.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-133",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 260,
+      "text": "Verify provider terms, attribution, quotas, and permitted use.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-134",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 261,
+      "text": "Keep URLs and public configuration configurable.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-135",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 262,
+      "text": "If a suitable traffic source is unavailable, display an unavailable state.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "VAG",
+          "term": "suitable",
+          "note": "vague or subjective term with no measurable criterion",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-136",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 263,
+      "text": "Never simulate traffic and label it live.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "Never",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-137",
+      "section": "Phase 2 — Map visualization modes",
+      "line": 264,
+      "text": "Avoid introducing an expensive mapping SDK solely for visual variety.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-138",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 277,
+      "text": "Create a temporary group.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-139",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 278,
+      "text": "Generate a sufficiently unpredictable invitation code or link.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-140",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 279,
+      "text": "Join through a validated invitation.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-141",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 280,
+      "text": "Enforce expiration, revocation, and membership limits.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-142",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 281,
+      "text": "Allow the creator to end the group.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-143",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 282,
+      "text": "Allow participants to leave.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-144",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 283,
+      "text": "Use authenticated or otherwise securely established participant identities.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-145",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 286,
+      "text": "Publish only while a participant has explicitly enabled sharing.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-146",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 287,
+      "text": "Subscribe only to groups the participant is authorized to access.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-147",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 288,
+      "text": "Display the user's own marker and every other authorized member's latest location.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "SCP",
+          "term": "every",
+          "note": "absolute or universal quantifier - confirm scope and exceptions",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-148",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 289,
+      "text": "Use distinguishable markers and labels.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-149",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 290,
+      "text": "Show sharing, connection, and last-update status.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-150",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 291,
+      "text": "Handle reconnects, duplicate messages, stale positions, and out-of-order updates.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-151",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 292,
+      "text": "Use server timestamps or reliable ordering metadata where appropriate.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "VAG",
+          "term": "appropriate",
+          "note": "vague or subjective term with no measurable criterion",
+          "confidence": "high"
+        },
+        {
+          "code": "NFR",
+          "term": "reliable",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-152",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 293,
+      "text": "Throttle updates using configurable intervals and movement thresholds.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-153",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 294,
+      "text": "Clean up subscriptions and watchers.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "VAG",
+          "term": "Clean",
+          "note": "vague or subjective term with no measurable criterion",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-154",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 295,
+      "text": "Reconcile state after reconnecting.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-155",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 298,
+      "text": "Enforce access control on the backend.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-156",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 299,
+      "text": "Prevent cross-group location access and unauthorized subscriptions.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-157",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 300,
+      "text": "Do not expose exact locations through public APIs.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-158",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 301,
+      "text": "Avoid unnecessary coordinate logging.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-159",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 302,
+      "text": "Stop publishing when sharing is disabled or a member leaves.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-160",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 303,
+      "text": "Define retention and deletion behavior.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-161",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 304,
+      "text": "Prevent reuse of revoked or expired invitations.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-162",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 305,
+      "text": "Rate-limit sensitive operations where supported.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-163",
+      "section": "Phase 3 — Secure multi-person sharing",
+      "line": 306,
+      "text": "Validate client-supplied group IDs, membership changes, and location payloads.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-164",
+      "section": "Phase 4 — UI integration",
+      "line": 318,
+      "text": "Map-layer selector",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-165",
+      "section": "Phase 4 — UI integration",
+      "line": 319,
+      "text": "Personal location controls",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-166",
+      "section": "Phase 4 — UI integration",
+      "line": 320,
+      "text": "Create/Join Group controls",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-167",
+      "section": "Phase 4 — UI integration",
+      "line": 321,
+      "text": "Copy/share invitation action",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-168",
+      "section": "Phase 4 — UI integration",
+      "line": 322,
+      "text": "Participant list with online, stale, and offline states",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-169",
+      "section": "Phase 4 — UI integration",
+      "line": 323,
+      "text": "Start Sharing / Stop Sharing",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-170",
+      "section": "Phase 4 — UI integration",
+      "line": 324,
+      "text": "Leave Group / End Group",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-171",
+      "section": "Phase 4 — UI integration",
+      "line": 325,
+      "text": "Permission, network, and invitation error messages",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-172",
+      "section": "Phase 4 — UI integration",
+      "line": 326,
+      "text": "Responsive mobile and desktop layouts",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "NFR",
+          "term": "Responsive",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-173",
+      "section": "Phase 5 — Tests and verification",
+      "line": 334,
+      "text": "Permission granted, denied, and unavailable",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-174",
+      "section": "Phase 5 — Tests and verification",
+      "line": 335,
+      "text": "Starting and stopping tracking",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-175",
+      "section": "Phase 5 — Tests and verification",
+      "line": 336,
+      "text": "Watcher and subscription cleanup",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-176",
+      "section": "Phase 5 — Tests and verification",
+      "line": 337,
+      "text": "Map switching without losing markers",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-177",
+      "section": "Phase 5 — Tests and verification",
+      "line": 338,
+      "text": "Group creation, joining, expiration, and revocation",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-178",
+      "section": "Phase 5 — Tests and verification",
+      "line": 339,
+      "text": "Five-member group synchronization",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-179",
+      "section": "Phase 5 — Tests and verification",
+      "line": 340,
+      "text": "Unauthorized access to another group",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-180",
+      "section": "Phase 5 — Tests and verification",
+      "line": 341,
+      "text": "Stopping sharing and leaving a group",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-181",
+      "section": "Phase 5 — Tests and verification",
+      "line": 342,
+      "text": "Network interruption and reconnection",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-182",
+      "section": "Phase 5 — Tests and verification",
+      "line": 343,
+      "text": "Stale location handling",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-183",
+      "section": "Phase 5 — Tests and verification",
+      "line": 344,
+      "text": "Duplicate and out-of-order updates",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-184",
+      "section": "Phase 5 — Tests and verification",
+      "line": 345,
+      "text": "Mobile layout and existing district-map regression",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-185",
+      "section": "Phase 6 — Documentation",
+      "line": 353,
+      "text": "Architecture and changed files",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-186",
+      "section": "Phase 6 — Documentation",
+      "line": 354,
+      "text": "Required environment variables in a safe .env.example",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-187",
+      "section": "Phase 6 — Documentation",
+      "line": 355,
+      "text": "Backend/database setup and security rules",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "NFR",
+          "term": "security",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-188",
+      "section": "Phase 6 — Documentation",
+      "line": 356,
+      "text": "Map-provider attribution and usage limitations",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-189",
+      "section": "Phase 6 — Documentation",
+      "line": 357,
+      "text": "Local development and deployment steps",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-190",
+      "section": "Phase 6 — Documentation",
+      "line": 358,
+      "text": "Test commands and actual results",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-191",
+      "section": "Phase 6 — Documentation",
+      "line": 359,
+      "text": "Known limitations, free-tier quotas, and possible future costs",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-192",
+      "section": "Execution protocol",
+      "line": 367,
+      "text": "Phase 0: inspect and report.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-193",
+      "section": "Execution protocol",
+      "line": 368,
+      "text": "Phase 1: implement and test personal location.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-194",
+      "section": "Execution protocol",
+      "line": 369,
+      "text": "Phase 2: implement and test map layers.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-195",
+      "section": "Execution protocol",
+      "line": 370,
+      "text": "Phase 3: implement and test real-time sharing.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "TMP",
+          "term": "real-time",
+          "note": "unbounded time expression",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-196",
+      "section": "Execution protocol",
+      "line": 371,
+      "text": "Phase 4: integrate and verify UI.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-197",
+      "section": "Execution protocol",
+      "line": 372,
+      "text": "Phase 5: run regression and security tests.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-198",
+      "section": "Execution protocol",
+      "line": 373,
+      "text": "Phase 6: document and summarize.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-199",
+      "section": "Definition of done",
+      "line": 381,
+      "text": "Existing BD GeoIntel district-map functionality still works.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-200",
+      "section": "Definition of done",
+      "line": 382,
+      "text": "Users can explicitly start and stop GPS tracking.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "R-201",
+      "section": "Definition of done",
+      "line": 383,
+      "text": "Supported map modes switch without losing markers.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-202",
+      "section": "Definition of done",
+      "line": 384,
+      "text": "Five authorized members can see one another's shared positions in near real time.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "can",
+          "note": "'can' is ambiguous between capability, permission and obligation",
+          "confidence": "low"
+        },
+        {
+          "code": "TMP",
+          "term": "near real time",
+          "note": "unbounded time expression",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-203",
+      "section": "Definition of done",
+      "line": 385,
+      "text": "Unauthorized users cannot read group locations.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-204",
+      "section": "Definition of done",
+      "line": 386,
+      "text": "Revocation, leaving, stale positions, and network recovery work as specified.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-205",
+      "section": "Definition of done",
+      "line": 387,
+      "text": "Setup instructions and actual test results are documented.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-206",
+      "section": "Definition of done",
+      "line": 388,
+      "text": "No fake traffic data, exposed secrets, or unverified success claims are introduced.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-207",
+      "section": "7. Recommended execution strategy",
+      "line": 398,
+      "text": "Checkpoint Work Completion condition",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-208",
+      "section": "7. Recommended execution strategy",
+      "line": 400,
+      "text": "1. Inspect Repository, map architecture, backend options Findings and plan reviewed; no files changed",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-209",
+      "section": "7. Recommended execution strategy",
+      "line": 401,
+      "text": "2. GPS and layers Personal location and supported map layers Features tested; existing map preserved",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-210",
+      "section": "7. Recommended execution strategy",
+      "line": 402,
+      "text": "3. Shared groups Backend, authorization, real-time synchronization Five-member scenario and security tests pass",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "TMP",
+          "term": "real-time",
+          "note": "unbounded time expression",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "R-211",
+      "section": "7. Recommended execution strategy",
+      "line": 403,
+      "text": "4. Release readiness UI integration, regression, documentation Test results and limitations documented",
+      "type": "requirement",
+      "quantities": [],
+      "signals": []
+    },
+    {
+      "id": "R-212",
+      "section": "One product decision to make",
+      "line": 411,
+      "text": "Reliable background tracking when a phone is locked has additional operating-system and platform constraints and should be evaluated as a separate feature.",
+      "type": "requirement",
+      "quantities": [],
+      "signals": [
+        {
+          "code": "MOD",
+          "term": "should",
+          "note": "weak or optional modal - is this mandatory?",
+          "confidence": "high"
+        },
+        {
+          "code": "NFR",
+          "term": "Reliable",
+          "note": "quality attribute with no measurable target",
+          "confidence": "high"
+        },
+        {
+          "code": "ACT",
+          "term": "should be evaluated",
+          "note": "passive voice with no actor",
+          "confidence": "low"
+        }
+      ]
+    }
+  ],
+  "skipped_narrative": [
+    {
+      "line": 5,
+      "text": "Extend the existing **BD GeoIntel** GIS web application with two connected capabilities:"
+    },
+    {
+      "line": 12,
+      "text": "Five friends visit Dhaka and join a location-sharing group."
+    },
+    {
+      "line": 12,
+      "text": "Each participant sees their own position and the other four participants' latest shared positions on the same map."
+    },
+    {
+      "line": 12,
+      "text": "Markers update as participants move, without reloading the page."
+    },
+    {
+      "line": 14,
+      "text": "Map visualization and live location sharing are separate capabilities."
+    },
+    {
+      "line": 16,
+      "text": "---"
+    },
+    {
+      "line": 20,
+      "text": "Known initial project context:"
+    },
+    {
+      "line": 32,
+      "text": "---"
+    },
+    {
+      "line": 50,
+      "text": "Support the following where a legitimate provider and data source are available:"
+    },
+    {
+      "line": 57,
+      "text": "Requirements:"
+    },
+    {
+      "line": 67,
+      "text": "**Note:** Free map tiles do not automatically include satellite imagery or real-time traffic."
+    },
+    {
+      "line": 118,
+      "text": "Integrate with the existing application design."
+    },
+    {
+      "line": 118,
+      "text": "Provide:"
+    },
+    {
+      "line": 130,
+      "text": "Reuse existing components, Tailwind styles, and lucide-react icons where appropriate."
+    },
+    {
+      "line": 130,
+      "text": "Avoid unrelated redesign."
+    },
+    {
+      "line": 132,
+      "text": "---"
+    },
+    {
+      "line": 148,
+      "text": "Browser geolocation generally requires HTTPS, except for localhost development, and user permission."
+    },
+    {
+      "line": 148,
+      "text": "A browser cannot guarantee uninterrupted background tracking when a phone locks, suspends the browser, or restricts location access."
+    },
+    {
+      "line": 150,
+      "text": "---"
+    },
+    {
+      "line": 172,
+      "text": "---"
+    },
+    {
+      "line": 176,
+      "text": "Copy the prompt below into GitHub Copilot Agent mode in VS Code."
+    },
+    {
+      "line": 180,
+      "text": "Act as a senior full-stack GIS engineer specializing in React, Leaflet, real-time systems, browser geolocation, web security, and cost-efficient implementation."
+    },
+    {
+      "line": 184,
+      "text": "Extend the existing BD GeoIntel application with:"
+    },
+    {
+      "line": 186,
+      "text": "**A."
+    },
+    {
+      "line": 186,
+      "text": "Personal live GPS location and supported map visualization modes.**"
+    },
+    {
+      "line": 188,
+      "text": "**B."
+    },
+    {
+      "line": 188,
+      "text": "Secure real-time location sharing among multiple people.**"
+    },
+    {
+      "line": 190,
+      "text": "Example: Five friends visiting Dhaka join a temporary group."
+    },
+    {
+      "line": 190,
+      "text": "Each authorized participant sees their own position and the other four participants' latest shared positions on the same map."
+    },
+    {
+      "line": 210,
+      "text": "Inspect:"
+    },
+    {
+      "line": 218,
+      "text": "Report:"
+    },
+    {
+      "line": 227,
+      "text": "**Do not modify files in Phase 0.** Stop after reporting."
+    },
+    {
+      "line": 231,
+      "text": "Implement a modular geolocation feature:"
+    },
+    {
+      "line": 243,
+      "text": "Test this phase before proceeding."
+    },
+    {
+      "line": 247,
+      "text": "Extend the existing map using reusable layer configuration."
+    },
+    {
+      "line": 249,
+      "text": "Support, where legitimate provider access exists:"
+    },
+    {
+      "line": 256,
+      "text": "Requirements:"
+    },
+    {
+      "line": 266,
+      "text": "Test this phase before proceeding."
+    },
+    {
+      "line": 270,
+      "text": "Inspect available authentication, backend, and database integrations first."
+    },
+    {
+      "line": 272,
+      "text": "Choose the simplest maintainable solution supporting authenticated membership, persistent group metadata, secure location access, and real-time updates."
+    },
+    {
+      "line": 272,
+      "text": "Prefer existing infrastructure."
+    },
+    {
+      "line": 272,
+      "text": "If none exists, compare suitable free-tier options and verify their current quotas, access controls, setup requirements, and likely costs before choosing."
+    },
+    {
+      "line": 274,
+      "text": "Implement:"
+    },
+    {
+      "line": 276,
+      "text": "**Group lifecycle**"
+    },
+    {
+      "line": 285,
+      "text": "**Location synchronization**"
+    },
+    {
+      "line": 297,
+      "text": "**Privacy and security**"
+    },
+    {
+      "line": 308,
+      "text": "A hidden button or unpredictable frontend URL is not an authorization mechanism."
+    },
+    {
+      "line": 310,
+      "text": "Test this phase before proceeding."
+    },
+    {
+      "line": 314,
+      "text": "Integrate into the existing design without replacing the application layout."
+    },
+    {
+      "line": 316,
+      "text": "Provide:"
+    },
+    {
+      "line": 328,
+      "text": "Reuse existing styles and components wherever practical."
+    },
+    {
+      "line": 332,
+      "text": "Add or update focused tests for:"
+    },
+    {
+      "line": 347,
+      "text": "Run available lint, build, unit, and integration tests."
+    },
+    {
+      "line": 347,
+      "text": "If real multi-device testing is unavailable, distinguish simulated tests from verified end-to-end results."
+    },
+    {
+      "line": 351,
+      "text": "Document:"
+    },
+    {
+      "line": 361,
+      "text": "Never place real credentials in documentation."
+    },
+    {
+      "line": 365,
+      "text": "Execute only in this order:"
+    },
+    {
+      "line": 375,
+      "text": "Complete one phase at a time."
+    },
+    {
+      "line": 375,
+      "text": "After each phase, report files changed, tests executed, actual results, unresolved issues, and the next phase."
+    },
+    {
+      "line": 375,
+      "text": "Do not execute all phases concurrently."
+    },
+    {
+      "line": 377,
+      "text": "If context becomes constrained, stop at a coherent checkpoint and save progress in `IMPLEMENTATION_PROGRESS.md`."
+    },
+    {
+      "line": 377,
+      "text": "Include completed work, relevant file paths, decisions, test results, and the exact next action."
+    },
+    {
+      "line": 377,
+      "text": "Resume from this checkpoint instead of repeating repository discovery."
+    },
+    {
+      "line": 390,
+      "text": "**Begin with Phase 0 only."
+    },
+    {
+      "line": 390,
+      "text": "Inspect the repository and report the implementation plan before editing any files.**"
+    },
+    {
+      "line": 392,
+      "text": "---"
+    },
+    {
+      "line": 396,
+      "text": "Do not ask Copilot to implement everything in one uninterrupted run."
+    },
+    {
+      "line": 407,
+      "text": "Keep React + Vite + Leaflet initially."
+    },
+    {
+      "line": 407,
+      "text": "Treat multi-person sharing as a separate, secure real-time subsystem that overlays participant markers on the existing map."
+    },
+    {
+      "line": 407,
+      "text": "This minimizes migration work and protects the Bangladesh district-information functionality."
+    },
+    {
+      "line": 411,
+      "text": "Start with **foreground location sharing while the application is open and tracking is active**."
+    }
+  ]
+}

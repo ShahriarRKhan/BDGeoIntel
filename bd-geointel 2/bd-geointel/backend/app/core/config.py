@@ -23,16 +23,24 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     jwt_secret: str = "local-development-only-secret-change-before-deploy"
     access_token_minutes: int = 30
+    supabase_url: str | None = None
+    supabase_anon_key: str | None = None
     admin_test_mode: bool = False
     max_upload_file_bytes: int = 25 * 1024 * 1024
     storage_backend: Literal["local", "r2"] = "local"
     storage_root: Path = Path("./storage")
     ocr_enabled: bool = False
     ocr_languages: str = "ben+eng"
+    docling_enabled: bool = True
     initial_super_admin_emails: str = ""
     ai_base_url: str | None = None
     ai_api_key: SecretStr | None = None
     ai_model: str | None = None
+    ilovepdf_public_key: str | None = None
+    ilovepdf_secret_key: SecretStr | None = None
+    ilovepdf_ocr_enabled: bool = False
+    ilovepdf_ai_enabled: bool = False
+    ilovepdf_monthly_credit_limit: int = 2500
     r2_endpoint_url: str | None = None
     r2_bucket: str | None = None
     r2_region: str = "auto"
@@ -43,6 +51,15 @@ class Settings(BaseSettings):
     def require_production_secret(self):
         if self.max_upload_file_bytes <= 0:
             raise ValueError("MAX_UPLOAD_FILE_BYTES must be positive.")
+        if self.ilovepdf_monthly_credit_limit <= 0:
+            raise ValueError("ILOVEPDF_MONTHLY_CREDIT_LIMIT must be positive.")
+        if (self.ilovepdf_ocr_enabled or self.ilovepdf_ai_enabled) and (
+            self.ilovepdf_secret_key is None
+            or not self.ilovepdf_secret_key.get_secret_value().strip()
+        ):
+            raise ValueError(
+                "ILOVEPDF_SECRET_KEY is required when iLovePDF processing is enabled."
+            )
         if self.environment == "production" and len(self.jwt_secret) < 32:
             raise ValueError("JWT_SECRET must be at least 32 characters in production.")
         if self.environment == "production" and self.jwt_secret.startswith(

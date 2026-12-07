@@ -62,8 +62,8 @@ export default function AdminDashboard({
         <section className="mt-6 grid gap-4 sm:grid-cols-3">
           {[
             { label: 'District records', value: districts.length, icon: Database },
-            { label: 'Knowledge documents', value: 'Backend connected', icon: FileText },
-            { label: 'User management', value: 'Not connected', icon: Users }
+            { label: 'Knowledge documents', value: 'Upload → review → publish', icon: FileText },
+            { label: 'User management', value: 'Super Admin access', icon: Users }
           ].map(({ label, value, icon: Icon }) => (
             <div key={label} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
               <Icon className="h-5 w-5 text-emerald-400" />
@@ -93,15 +93,15 @@ export default function AdminDashboard({
         <section className="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-white">District data editor</h2>
-              <p className="mt-1 text-xs text-slate-400">Edit the bundled prototype records in this browser session.</p>
+              <h2 className="text-sm font-semibold text-white">Numeric observations</h2>
+              <p className="mt-1 text-xs text-slate-400">Submit source-backed district statistics for review, then publish approved observations to the map and Copilot.</p>
             </div>
             <button
               type="button"
               onClick={onOpenEditor}
               className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
             >
-              Open editor
+              Manage observations
             </button>
           </div>
         </section>
@@ -110,7 +110,6 @@ export default function AdminDashboard({
       <AdminModal
         isOpen={isEditorOpen}
         onClose={onCloseEditor}
-        districts={districts}
         accessToken={accessToken}
         account={account}
       />

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createLocationGroup,
   createLocalAdminTestSession,
+  cleanupLocationGroupSession,
   getLocationGroup,
   joinLocationGroup,
   loginLocationUser,
@@ -66,6 +67,80 @@ describe('location group API client', () => {
     });
   });
 
+  it('stops sharing and ends the group when its creator signs out', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ id: 'group-1' })
+      })
+      .mockResolvedValueOnce({ ok: true, status: 204 });
+    vi.stubGlobal('fetch', fetch);
+
+    await cleanupLocationGroupSession('token', {
+      id: 'group-1',
+      creator_id: 'user-1',
+      members: [{ user_id: 'user-1', sharing: true }]
+    }, 'user-1');
+
+    expect(fetch.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+      ['http://127.0.0.1:8000/api/v1/location-groups/group-1/sharing', 'PUT'],
+      ['http://127.0.0.1:8000/api/v1/location-groups/group-1', 'DELETE']
+    ]);
+  });
+
+  it('stops sharing and leaves the group when a member signs out', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ id: 'group-1' })
+      })
+      .mockResolvedValueOnce({ ok: true, status: 204 });
+    vi.stubGlobal('fetch', fetch);
+
+    await cleanupLocationGroupSession('token', {
+      id: 'group-1',
+      creator_id: 'owner',
+      members: [{ user_id: 'user-1', sharing: true }]
+    }, 'user-1');
+
+    expect(fetch.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+      ['http://127.0.0.1:8000/api/v1/location-groups/group-1/sharing', 'PUT'],
+      ['http://127.0.0.1:8000/api/v1/location-groups/group-1/membership', 'DELETE']
+    ]);
+  });
+
+  it('does not make group requests when the user is not a member', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+
+    await cleanupLocationGroupSession('token', {
+      id: 'group-1',
+      creator_id: 'owner',
+      members: []
+    }, 'user-1');
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not leave the group if stopping sharing fails', async () => {
+    const fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({ detail: 'Service unavailable.' })
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(cleanupLocationGroupSession('token', {
+      id: 'group-1',
+      creator_id: 'owner',
+      members: [{ user_id: 'user-1', sharing: true }]
+    }, 'user-1')).rejects.toThrow('Service unavailable.');
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('sends OAuth form credentials and reports API errors', async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce({
@@ -86,6 +161,19 @@ describe('location group API client', () => {
     expect(form.get('username')).toBe('user@example.test');
     await expect(joinLocationGroup('token', 'bad-code'))
       .rejects.toThrow('Incorrect email or password.');
+  });
+
+  it('preserves HTTP status codes on API errors', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ detail: 'Location group is unavailable.' })
+    }));
+
+    await expect(getLocationGroup('token', 'group-1')).rejects.toMatchObject({
+      message: 'Location group is unavailable.',
+      status: 404
+    });
   });
 
   it('authenticates WebSocket sessions and ignores duplicate or old revisions', () => {

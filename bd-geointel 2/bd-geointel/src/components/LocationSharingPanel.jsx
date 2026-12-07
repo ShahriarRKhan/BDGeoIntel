@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Link2, LogOut, MapPin, Radio, ShieldAlert, Users, X } from 'lucide-react';
 import {
+  cleanupLocationGroupSession,
   createLocationGroup,
   createLocationInvitation,
-  endLocationGroup,
   getLocationGroup,
   getLocationUser,
   joinLocationGroup,
-  leaveLocationGroup,
   LOCATION_ACCESS_TOKEN_KEY,
   loginLocationUser,
   publishLocation,
@@ -273,13 +272,24 @@ export default function LocationSharingPanel({
     setError('');
     setNotice('');
     try {
+      let authToken = '';
       if (authMode === 'register') {
-        await registerLocationUser({ email, displayName, password });
+        const registered = await registerLocationUser({ email, displayName, password });
+        if (registered?.requiresEmailConfirmation) {
+          setAuthMode('login');
+          setPassword('');
+          setNotice('Account created. Check your email to confirm, then sign in.');
+          return;
+        }
+        authToken = registered?.access_token || '';
       }
-      const auth = await loginLocationUser({ email, password });
-      sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, auth.access_token);
-      setToken(auth.access_token);
-      const currentUser = await getLocationUser(auth.access_token);
+      if (!authToken) {
+        const auth = await loginLocationUser({ email, password });
+        authToken = auth.access_token;
+      }
+      sessionStorage.setItem(LOCATION_ACCESS_TOKEN_KEY, authToken);
+      setToken(authToken);
+      const currentUser = await getLocationUser(authToken);
       setUser(currentUser);
       onUserChange(currentUser);
       setPassword('');
@@ -357,11 +367,8 @@ export default function LocationSharingPanel({
   const handleLeave = () => {
     runAction(
       async () => {
-        if (participant?.sharing) await setLocationSharing(token, group.id, false);
         onStopLocationTracking();
-        return user?.id === group.creator_id
-          ? endLocationGroup(token, group.id)
-          : leaveLocationGroup(token, group.id);
+        await cleanupLocationGroupSession(token, group, user?.id);
       },
       user?.id === group.creator_id ? 'Group ended and its data was removed.' : 'You left the group.'
     );
@@ -372,12 +379,7 @@ export default function LocationSharingPanel({
     setError('');
     try {
       const activeGroup = group || (groupId ? await getLocationGroup(token, groupId) : null);
-      const activeMember = activeGroup?.members.find((member) => member.user_id === user?.id);
-      if (activeGroup && activeMember) {
-        if (activeMember.sharing) await setLocationSharing(token, activeGroup.id, false);
-        if (activeGroup.creator_id === user?.id) await endLocationGroup(token, activeGroup.id);
-        else await leaveLocationGroup(token, activeGroup.id);
-      }
+      if (activeGroup) await cleanupLocationGroupSession(token, activeGroup, user?.id);
       onStopLocationTracking();
       sessionStorage.removeItem(LOCATION_ACCESS_TOKEN_KEY);
       sessionStorage.removeItem(GROUP_KEY);
@@ -431,7 +433,7 @@ export default function LocationSharingPanel({
             Location sharing is off until you explicitly opt in
           </div>
           <p className="mt-1 text-amber-100/80">
-            Share only with people you trust. This development service polls for updates every five seconds; use HTTPS before deployment.
+            Share only with people you trust. Live updates use a WebSocket with a 30-second HTTP reconciliation fallback; use HTTPS before deployment.
           </p>
         </div>
 

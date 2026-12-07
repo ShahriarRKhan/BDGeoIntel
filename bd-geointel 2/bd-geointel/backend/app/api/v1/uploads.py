@@ -1,17 +1,18 @@
 import hashlib
 import logging
+import shutil
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, BinaryIO
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from kombu.exceptions import OperationalError
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import selectinload
 
 from app.api.dependencies import (
@@ -23,16 +24,29 @@ from app.api.dependencies import (
 from app.core.config import get_settings
 from app.models.intelligence import (
     AuditLog,
+    CandidateClaim,
+    ClaimEvidence,
+    DocumentProcessingJob,
+    DistrictContentCitation,
     ExtractedContent,
     ExtractionJob,
+    ObservationEvidence,
+    ReviewAction,
+    SourceEvidence,
     UploadedFile,
     UploadBatch,
 )
 from app.models.user import User, utc_now
-from app.schemas.intelligence import ExtractedContentRead, UploadBatchRead
+from app.schemas.intelligence import (
+    DocumentProcessingJobRead,
+    ExtractedContentRead,
+    UploadBatchRead,
+)
 from app.services.storage import ObjectStorage, StorageError, get_storage
+from app.services.ilovepdf import CREDITS_PER_PAGE, ILovePDFError, count_pdf_pages
 from app.services.upload_validation import safe_display_name, validate_upload_file
-from app.tasks import process_extraction_job
+from app.services.upload_lifecycle import update_upload_batch_status
+from app.tasks import process_extraction_job, process_ilovepdf_job
 
 router = APIRouter(prefix="/uploads", tags=["document uploads"])
 logger = logging.getLogger(__name__)
@@ -74,12 +88,16 @@ def _dispatch_jobs(db: DbSession, batch: UploadBatch, jobs: list[ExtractionJob])
             ))
 
     all_jobs = [job for uploaded_file in batch.files for job in uploaded_file.jobs]
-    if all_jobs and all(job.status == "failed" for job in all_jobs):
-        batch.status = "failed"
-        batch.completed_at = utc_now()
-    elif all_jobs and all(job.status == "completed" for job in all_jobs):
-        batch.status = "review"
-        batch.completed_at = utc_now()
+    if all_jobs and not any(job.status in {"queued", "processing"} for job in all_jobs):
+        if any(job.status == "failed" for job in all_jobs):
+            batch.status = "failed"
+            batch.completed_at = utc_now()
+        elif all(job.status == "cancelled" for job in all_jobs):
+            batch.status = "cancelled"
+            batch.completed_at = utc_now()
+        else:
+            batch.status = "review"
+            batch.completed_at = utc_now()
     db.commit()
 
 
@@ -102,12 +120,282 @@ def _owned_batch(db: DbSession, batch_id: UUID, user: User) -> UploadBatch:
     return batch
 
 
+def _manageable_file(db: DbSession, file_id: UUID) -> UploadedFile:
+    uploaded_file = db.scalar(
+        select(UploadedFile)
+        .where(UploadedFile.id == file_id)
+        .options(
+            selectinload(UploadedFile.batch),
+            selectinload(UploadedFile.provider_jobs),
+        )
+        .with_for_update()
+    )
+    if uploaded_file is None:
+        raise HTTPException(status_code=404, detail="Uploaded file is unavailable.")
+    return uploaded_file
+
+
 def _download_chunks(file_obj) -> Iterator[bytes]:
     try:
         while chunk := file_obj.read(DOWNLOAD_CHUNK_BYTES):
             yield chunk
     finally:
         file_obj.close()
+
+
+def _visible_uploaded_file(
+    db: DbSession,
+    file_id: UUID,
+    user: User,
+) -> UploadedFile:
+    query = select(UploadedFile).join(UploadBatch).where(
+        UploadedFile.id == file_id
+    )
+    if not _can_read_all_documents(db, user):
+        query = query.where(UploadBatch.uploaded_by_id == user.id)
+    uploaded_file = db.scalar(query)
+    if uploaded_file is None:
+        raise HTTPException(status_code=404, detail="Uploaded file is unavailable.")
+    return uploaded_file
+
+
+def _queue_provider_job(
+    *,
+    file_id: UUID,
+    operation: str,
+    db: DbSession,
+    user: User,
+) -> DocumentProcessingJob:
+    settings = get_settings()
+    enabled = (
+        settings.ilovepdf_ocr_enabled
+        if operation == "ocr"
+        else settings.ilovepdf_ai_enabled
+    )
+    if not enabled:
+        if operation == "summarize":
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "iLovePDF AI Summarize is disabled. It is not included in the "
+                    "free plan; enable it only after confirming paid AI credits."
+                ),
+            )
+        raise HTTPException(
+            status_code=503,
+            detail="iLovePDF OCR is disabled. Enable it in the server configuration first.",
+        )
+    if not settings.ilovepdf_secret_key:
+        raise HTTPException(status_code=503, detail="iLoveAPI is not configured.")
+
+    uploaded_file = _manageable_file(db, file_id)
+    if (
+        uploaded_file.media_type != "application/pdf"
+        or not uploaded_file.original_name.lower().endswith(".pdf")
+    ):
+        raise HTTPException(
+            status_code=415,
+            detail="iLovePDF processing accepts one PDF file per task.",
+        )
+    existing_job = db.scalar(
+        select(DocumentProcessingJob.id)
+        .where(
+            DocumentProcessingJob.file_id == file_id,
+            DocumentProcessingJob.operation == operation,
+            DocumentProcessingJob.status.in_(("queued", "processing")),
+        )
+        .with_for_update()
+    )
+    if existing_job is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This file already has an active iLovePDF {operation} task.",
+        )
+    try:
+        storage = get_storage(settings)
+        with storage.open_file(uploaded_file.storage_key) as file_obj:
+            page_count = count_pdf_pages(
+                file_obj.read(),
+                enforce_ocr_page_limit=operation == "ocr",
+            )
+    except StorageError as error:
+        raise HTTPException(
+            status_code=404,
+            detail="Stored PDF is unavailable.",
+        ) from error
+    except ILovePDFError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    estimated_credits = page_count * CREDITS_PER_PAGE[operation]
+    month_start = utc_now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    reserved_credits = db.scalar(
+        select(func.coalesce(func.sum(DocumentProcessingJob.estimated_credits), 0))
+        .where(DocumentProcessingJob.created_at >= month_start)
+    )
+    if reserved_credits + estimated_credits > settings.ilovepdf_monthly_credit_limit:
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                "This request would exceed the configured monthly iLoveAPI credit "
+                f"limit of {settings.ilovepdf_monthly_credit_limit} credits."
+            ),
+        )
+
+    job = DocumentProcessingJob(
+        file_id=file_id,
+        requested_by_id=user.id,
+        operation=operation,
+        status="queued",
+        page_count=page_count,
+        estimated_credits=estimated_credits,
+    )
+    db.add(job)
+    db.flush()
+    db.add(AuditLog(
+        actor_id=user.id,
+        action=f"document_processing.{operation}_queued",
+        target_type="document_processing_job",
+        target_id=job.id,
+        details={
+            "file_id": str(file_id),
+            "page_count": page_count,
+            "estimated_credits": estimated_credits,
+        },
+    ))
+    db.commit()
+    db.refresh(job)
+
+    try:
+        process_ilovepdf_job.delay(str(job.id))
+    except OperationalError as error:
+        job.status = "failed"
+        job.error_message = "Could not queue this provider task. Try again later."
+        job.completed_at = utc_now()
+        db.add(AuditLog(
+            actor_id=None,
+            action="document_processing.dispatch_failed",
+            target_type="document_processing_job",
+            target_id=job.id,
+            details={"error": job.error_message},
+        ))
+        db.commit()
+        raise HTTPException(status_code=503, detail=job.error_message) from error
+
+    return job
+
+
+@router.get("/provider-capabilities")
+def read_provider_capabilities(
+    _user: CurrentUser,
+) -> dict[str, int | bool]:
+    settings = get_settings()
+    configured = bool(
+        settings.ilovepdf_secret_key
+        and settings.ilovepdf_secret_key.get_secret_value().strip()
+    )
+    return {
+        "ocr_enabled": settings.ilovepdf_ocr_enabled and configured,
+        "summarize_enabled": settings.ilovepdf_ai_enabled and configured,
+        "ocr_credits_per_page": CREDITS_PER_PAGE["ocr"],
+        "summarize_credits_per_page": CREDITS_PER_PAGE["summarize"],
+        "monthly_credit_limit": settings.ilovepdf_monthly_credit_limit,
+    }
+
+
+@router.post(
+    "/files/{file_id}/ilovepdf-ocr",
+    response_model=DocumentProcessingJobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def request_ilovepdf_ocr(
+    file_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+    _manager: Annotated[User, require_roles("Super Admin", "Data Manager")],
+) -> DocumentProcessingJob:
+    return _queue_provider_job(
+        file_id=file_id,
+        operation="ocr",
+        db=db,
+        user=user,
+    )
+
+
+@router.post(
+    "/files/{file_id}/ilovepdf-summarize",
+    response_model=DocumentProcessingJobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def request_ilovepdf_summary(
+    file_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+    _manager: Annotated[User, require_roles("Super Admin", "Data Manager")],
+) -> DocumentProcessingJob:
+    return _queue_provider_job(
+        file_id=file_id,
+        operation="summarize",
+        db=db,
+        user=user,
+    )
+
+
+@router.get(
+    "/files/{file_id}/provider-jobs",
+    response_model=list[DocumentProcessingJobRead],
+)
+def list_provider_jobs(
+    file_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+) -> list[DocumentProcessingJob]:
+    _visible_uploaded_file(db, file_id, user)
+    return list(
+        db.scalars(
+            select(DocumentProcessingJob)
+            .where(DocumentProcessingJob.file_id == file_id)
+            .order_by(DocumentProcessingJob.created_at.desc())
+        )
+    )
+
+
+@router.get("/provider-jobs/{job_id}/download")
+def download_provider_output(
+    job_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+) -> StreamingResponse:
+    query = (
+        select(DocumentProcessingJob)
+        .join(UploadedFile)
+        .join(UploadBatch)
+        .where(DocumentProcessingJob.id == job_id)
+    )
+    if not _can_read_all_documents(db, user):
+        query = query.where(UploadBatch.uploaded_by_id == user.id)
+    job = db.scalar(query)
+    if job is None or not job.output_storage_key:
+        raise HTTPException(status_code=404, detail="Processed output is unavailable.")
+    try:
+        file_obj = get_storage().open_file(job.output_storage_key)
+    except StorageError as error:
+        raise HTTPException(
+            status_code=404,
+            detail="Processed output is unavailable.",
+        ) from error
+    display_name = safe_display_name(job.output_filename or "processed-output")
+    return StreamingResponse(
+        _download_chunks(file_obj),
+        media_type=job.output_media_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": (
+                "attachment; filename*=UTF-8''"
+                + quote(display_name, safe="")
+            ),
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post(
@@ -339,6 +627,253 @@ def retry_failed_jobs(
     retry_jobs = [job for file_obj in batch.files for job in file_obj.jobs if job.status == "queued"]
     _dispatch_jobs(db, batch, retry_jobs)
     return _owned_batch(db, batch.id, user)
+
+
+@router.post(
+    "/files/{file_id}/cancel",
+    response_model=UploadBatchRead,
+)
+def cancel_file_extraction(
+    file_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+    _manager: Annotated[User, require_roles("Super Admin", "Data Manager")],
+) -> UploadBatch:
+    if db.scalar(select(UploadedFile.id).where(UploadedFile.id == file_id)) is None:
+        raise HTTPException(status_code=404, detail="Uploaded file is unavailable.")
+    jobs = db.scalars(
+        select(ExtractionJob)
+        .where(
+            ExtractionJob.file_id == file_id,
+            ExtractionJob.status.in_(("queued", "processing")),
+        )
+        .with_for_update()
+    ).all()
+    uploaded_file = _manageable_file(db, file_id)
+    if not jobs:
+        raise HTTPException(
+            status_code=409,
+            detail="This file has no queued or processing extraction to cancel.",
+        )
+
+    for job in jobs:
+        job.status = "cancelled"
+        job.completed_at = utc_now()
+        job.error_message = None
+        db.add(AuditLog(
+            actor_id=user.id,
+            action="extraction.cancelled",
+            target_type="extraction_job",
+            target_id=job.id,
+            details={
+                "file_id": str(file_id),
+                "batch_id": str(uploaded_file.batch_id),
+            },
+        ))
+    uploaded_file.status = "cancelled"
+    uploaded_file.error_message = None
+    update_upload_batch_status(db, uploaded_file.batch_id)
+    db.commit()
+    return _owned_batch(db, uploaded_file.batch_id, user)
+
+
+@router.delete("/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_uploaded_file(
+    file_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+    _manager: Annotated[User, require_roles("Super Admin", "Data Manager")],
+) -> Response:
+    if db.scalar(select(UploadedFile.id).where(UploadedFile.id == file_id)) is None:
+        raise HTTPException(status_code=404, detail="Uploaded file is unavailable.")
+    db.scalars(
+        select(ExtractionJob.id)
+        .where(ExtractionJob.file_id == file_id)
+        .with_for_update()
+    ).all()
+    db.scalars(
+        select(DocumentProcessingJob.id)
+        .where(DocumentProcessingJob.file_id == file_id)
+        .with_for_update()
+    ).all()
+    uploaded_file = _manageable_file(db, file_id)
+    source_evidence_ids = db.scalars(
+        select(SourceEvidence.id)
+        .where(SourceEvidence.file_id == file_id)
+    ).all()
+    claim_ids = db.scalars(
+        select(CandidateClaim.id)
+        .where(CandidateClaim.file_id == file_id)
+    ).all()
+    has_cited_source_evidence = bool(source_evidence_ids) and db.scalar(
+        select(DistrictContentCitation.evidence_id)
+        .where(DistrictContentCitation.evidence_id.in_(source_evidence_ids))
+        .limit(1)
+    )
+    has_published_claim = bool(claim_ids) and db.scalar(
+        select(CandidateClaim.id)
+        .where(
+            CandidateClaim.id.in_(claim_ids),
+            CandidateClaim.status == "published",
+        )
+        .limit(1)
+    )
+    has_published_observation_evidence = bool(claim_ids) and db.scalar(
+        select(ObservationEvidence.evidence_id)
+        .join(ClaimEvidence, ClaimEvidence.id == ObservationEvidence.evidence_id)
+        .where(ClaimEvidence.claim_id.in_(claim_ids))
+        .limit(1)
+    )
+    if (
+        has_cited_source_evidence
+        or has_published_claim
+        or has_published_observation_evidence
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This file supports district citations or published observation evidence. "
+                "Its provenance must be removed through the relevant review workflow first."
+            ),
+        )
+    db.scalar(
+        select(UploadBatch.id)
+        .where(UploadBatch.id == uploaded_file.batch_id)
+        .with_for_update()
+    )
+
+    storage = get_storage()
+    storage_objects = [
+        (uploaded_file.storage_key, uploaded_file.media_type),
+        *[
+            (job.output_storage_key, job.output_media_type or "application/octet-stream")
+            for job in uploaded_file.provider_jobs
+            if job.output_storage_key
+        ],
+    ]
+    backups: dict[str, tuple[str, BinaryIO]] = {}
+    deleted_keys: list[str] = []
+    try:
+        for storage_key, content_type in storage_objects:
+            backup = tempfile.SpooledTemporaryFile(
+                max_size=COPY_CHUNK_BYTES,
+                mode="w+b",
+            )
+            try:
+                stored_object = storage.open_file(storage_key)
+                try:
+                    shutil.copyfileobj(stored_object, backup, COPY_CHUNK_BYTES)
+                finally:
+                    stored_object.close()
+                backup.seek(0)
+                backups[storage_key] = (content_type, backup)
+            except (OSError, StorageError) as error:
+                backup.close()
+                raise HTTPException(
+                    status_code=503,
+                    detail="A stored file could not be verified for deletion.",
+                ) from error
+
+        try:
+            for storage_key, _content_type in storage_objects:
+                storage.delete_file(storage_key)
+                deleted_keys.append(storage_key)
+        except StorageError as error:
+            restore_failed = False
+            for storage_key in reversed(deleted_keys):
+                content_type, backup = backups[storage_key]
+                backup.seek(0)
+                try:
+                    storage.put_file(storage_key, backup, content_type)
+                except StorageError:
+                    restore_failed = True
+                    logger.exception("Could not restore a processed upload object.")
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "A stored file could not be deleted and some deleted objects could "
+                    "not be restored. Contact an administrator."
+                    if restore_failed
+                    else "A stored file could not be deleted; deleted objects were restored."
+                ),
+            ) from error
+
+        batch_id = uploaded_file.batch_id
+        try:
+            if source_evidence_ids:
+                db.execute(
+                    delete(SourceEvidence).where(
+                        SourceEvidence.id.in_(source_evidence_ids)
+                    )
+                )
+            if claim_ids:
+                db.execute(
+                    delete(ReviewAction).where(ReviewAction.claim_id.in_(claim_ids))
+                )
+                db.execute(
+                    delete(ClaimEvidence).where(ClaimEvidence.claim_id.in_(claim_ids))
+                )
+                db.execute(
+                    delete(CandidateClaim).where(CandidateClaim.id.in_(claim_ids))
+                )
+            db.execute(delete(ExtractedContent).where(ExtractedContent.file_id == file_id))
+            db.execute(delete(ExtractionJob).where(ExtractionJob.file_id == file_id))
+            db.add(AuditLog(
+                actor_id=user.id,
+                action="upload.file_deleted",
+                target_type="uploaded_file",
+                target_id=file_id,
+                details={
+                    "batch_id": str(batch_id),
+                    "original_name": uploaded_file.original_name,
+                    "size_bytes": uploaded_file.size_bytes,
+                    "source_evidence_count": len(source_evidence_ids),
+                    "candidate_claim_count": len(claim_ids),
+                    "provider_output_count": len(storage_objects) - 1,
+                },
+            ))
+            db.delete(uploaded_file)
+            db.flush()
+            remaining_file_id = db.scalar(
+                select(UploadedFile.id)
+                .where(UploadedFile.batch_id == batch_id)
+                .limit(1)
+            )
+            if remaining_file_id is None:
+                db.delete(uploaded_file.batch)
+            else:
+                update_upload_batch_status(db, batch_id)
+            db.commit()
+        except SQLAlchemyError as error:
+            db.rollback()
+            restore_failed = False
+            for storage_key in reversed(deleted_keys):
+                content_type, backup = backups[storage_key]
+                backup.seek(0)
+                try:
+                    storage.put_file(storage_key, backup, content_type)
+                except StorageError:
+                    restore_failed = True
+                    logger.exception(
+                        "Could not restore a file after database deletion failed."
+                    )
+            if restore_failed:
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "Database deletion failed and a stored file could not be restored. "
+                        "Contact an administrator."
+                    ),
+                ) from error
+            raise HTTPException(
+                status_code=503,
+                detail="File deletion could not be completed; stored files were restored.",
+            ) from error
+    finally:
+        for _content_type, backup in backups.values():
+            backup.close()
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get(

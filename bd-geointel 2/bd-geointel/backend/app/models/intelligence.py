@@ -51,6 +51,14 @@ class Source(Base):
     accessed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     license_name: Mapped[str | None] = mapped_column(String(256))
     verification_status: Mapped[str] = mapped_column(String(32), default="unverified")
+    health_status: Mapped[str] = mapped_column(String(16), default="unknown")
+    http_status: Mapped[int | None] = mapped_column(Integer)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verified_by_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verification_notes: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -62,6 +70,10 @@ class Source(Base):
         CheckConstraint(
             "source_tier IN ('primary', 'secondary', 'unspecified')",
             name="ck_sources_source_tier",
+        ),
+        CheckConstraint(
+            "health_status IN ('unknown', 'healthy', 'degraded', 'broken')",
+            name="ck_sources_health_status",
         ),
         Index("ix_sources_title", "title"),
     )
@@ -227,7 +239,7 @@ class UploadBatch(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "status IN ('uploaded', 'processing', 'review', 'approved', 'rejected', 'failed')",
+            "status IN ('uploaded', 'processing', 'review', 'approved', 'rejected', 'failed', 'cancelled')",
             name="ck_upload_batches_status",
         ),
         Index("ix_upload_batches_created_at", "created_at"),
@@ -258,11 +270,17 @@ class UploadedFile(Base):
         passive_deletes=True,
         order_by="ExtractionJob.created_at",
     )
+    provider_jobs: Mapped[list["DocumentProcessingJob"]] = relationship(
+        back_populates="file",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="DocumentProcessingJob.created_at",
+    )
 
     __table_args__ = (
         CheckConstraint("size_bytes > 0", name="ck_uploaded_files_size"),
         CheckConstraint(
-            "status IN ('uploaded', 'queued', 'processing', 'review', 'failed')",
+            "status IN ('uploaded', 'queued', 'processing', 'review', 'failed', 'cancelled')",
             name="ck_uploaded_files_status",
         ),
         Index("ix_uploaded_files_batch_id", "batch_id"),
@@ -315,11 +333,65 @@ class ExtractionJob(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "status IN ('queued', 'processing', 'completed', 'failed')",
+            "status IN ('queued', 'processing', 'completed', 'failed', 'cancelled')",
             name="ck_extraction_jobs_status",
         ),
         CheckConstraint("attempts >= 0", name="ck_extraction_jobs_attempts"),
         Index("ix_extraction_jobs_status_created", "status", "created_at"),
+    )
+
+
+class DocumentProcessingJob(Base):
+    __tablename__ = "document_processing_jobs"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    file_id: Mapped[UUID] = mapped_column(
+        ForeignKey("uploaded_files.id", ondelete="CASCADE")
+    )
+    requested_by_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    operation: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    page_count: Mapped[int] = mapped_column(Integer)
+    estimated_credits: Mapped[int] = mapped_column(Integer)
+    remaining_credits_at_start: Mapped[int | None] = mapped_column(Integer)
+    output_storage_key: Mapped[str | None] = mapped_column(String(512))
+    output_filename: Mapped[str | None] = mapped_column(String(512))
+    output_media_type: Mapped[str | None] = mapped_column(String(128))
+    result_text: Mapped[str | None] = mapped_column(Text)
+    result_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    cleanup_warning: Mapped[str | None] = mapped_column(Text)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    file: Mapped[UploadedFile] = relationship(back_populates="provider_jobs")
+
+    __table_args__ = (
+        CheckConstraint(
+            "operation IN ('ocr', 'summarize')",
+            name="ck_document_processing_jobs_operation",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'processing', 'completed', 'failed')",
+            name="ck_document_processing_jobs_status",
+        ),
+        CheckConstraint("page_count > 0", name="ck_document_processing_jobs_page_count"),
+        CheckConstraint(
+            "estimated_credits > 0",
+            name="ck_document_processing_jobs_estimated_credits",
+        ),
+        Index(
+            "ix_document_processing_jobs_file_created",
+            "file_id",
+            "created_at",
+        ),
+        Index(
+            "ix_document_processing_jobs_status_created",
+            "status",
+            "created_at",
+        ),
     )
 
 

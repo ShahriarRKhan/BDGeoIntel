@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { DISTRICTS_DATA, SAMPLE_AI_QUERIES } from '../data/districtsData';
 import { matchIntent } from '../lib/intentMatcher';
+import { askGroundedDistrictQuestion } from '../lib/intelligenceApi';
 
 export default function AiChatPanel({
   onHighlightDistricts,
@@ -24,7 +25,7 @@ export default function AiChatPanel({
     }
   ]);
 
-  const handleSend = (textToSend) => {
+  const handleSend = async (textToSend) => {
     const query = textToSend || inputQuery;
     if (!query.trim() || isLoading) return;
 
@@ -40,27 +41,36 @@ export default function AiChatPanel({
     setInputQuery('');
     setIsLoading(true);
 
-    // Local intent matching prototype (AIR-01, AIR-02, AIR-03).
-    setTimeout(() => {
-      const result = matchIntent(query, DISTRICTS_DATA);
-
+    try {
+      const result = await askGroundedDistrictQuestion({ question: query });
       const aiMsg = {
         id: (Date.now() + 1).toString(),
         sender: 'ai',
-        text: result.text,
-        referencedDistricts: result.districtIds,
-        sources: result.sources,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        text: result.answer,
+        referencedDistricts: result.district_ids || [],
+        sources: result.citations || [],
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        refused: result.refused,
+        confidence: result.confidence
       };
-
       setMessages((prev) => [...prev, aiMsg]);
-      setIsLoading(false);
-
-      // Trigger Map synchronization (FR-16)
-      if (result.districtIds.length > 0) {
-        onHighlightDistricts(result.districtIds);
+      if (result.district_ids?.length > 0) {
+        onHighlightDistricts(result.district_ids);
       }
-    }, 700);
+    } catch {
+      const fallback = matchIntent(query, DISTRICTS_DATA);
+      setMessages((prev) => [...prev, {
+        id: (Date.now() + 1).toString(),
+        sender: 'ai',
+        text: `Grounded backend unavailable. Offline prototype response: ${fallback.text}`,
+        referencedDistricts: fallback.districtIds,
+        sources: [],
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        confidence: 'offline-prototype'
+      }]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const consumedPromptId = React.useRef(null);
@@ -83,12 +93,12 @@ export default function AiChatPanel({
           </div>
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
-              Geo-Copilot Prototype
+              Geo-Copilot
               <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-mono">
-                Local data
+                Verified RAG
               </span>
             </h2>
-            <p className="text-[10px] text-slate-400">Keyword matching over bundled district records</p>
+            <p className="text-[10px] text-slate-400">Published evidence with source citations</p>
           </div>
         </div>
 
@@ -183,11 +193,24 @@ export default function AiChatPanel({
 
               {/* Citations & Sources (AIR-05) */}
               {msg.sources && msg.sources.length > 0 && (
-                <div className="mt-2 pt-1.5 border-t border-slate-700/40 text-[9px] text-slate-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400 flex-shrink-0" />
-                  <span>
-                    <strong>Dataset source labels (unverified):</strong> {msg.sources.join(', ')}
-                  </span>
+                <div className="mt-2 space-y-1.5 border-t border-slate-700/40 pt-1.5 text-[9px] text-slate-400">
+                  {typeof msg.sources[0] === 'string' ? (
+                    <span>{msg.sources.join(', ')}</span>
+                  ) : msg.sources.map((source) => (
+                    <div key={source.citation_id} className="flex items-start gap-1">
+                      <CheckCircle2 className="mt-0.5 h-3 w-3 flex-shrink-0 text-emerald-400" />
+                      <span>
+                        {source.source_url ? (
+                          <a href={source.source_url} target="_blank" rel="noreferrer" className="text-sky-300 underline">
+                            {source.source_title}
+                          </a>
+                        ) : source.source_title}
+                        {source.page_number ? ` · page ${source.page_number}` : ''}
+                        {source.sheet_name ? ` · ${source.sheet_name}` : ''}
+                        {source.cell_coordinate ? ` · ${source.cell_coordinate}` : ''}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -229,7 +252,7 @@ export default function AiChatPanel({
           </button>
         </form>
         <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1.5 px-1">
-          <span>Local prototype; no external AI service</span>
+          <span>Published evidence; fallback is explicitly labeled</span>
           <span>AIR-04</span>
         </div>
       </div>

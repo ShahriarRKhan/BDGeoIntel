@@ -50,6 +50,48 @@ Status values reflect inspected code and checks actually run. This file is a pro
 
 ## Latest Validation
 
+P1.1 source verification and freshness:
+
+- Added migration `0008_source_governance` with reviewer identity/timestamps, verification notes, license metadata, HTTP status, health state, and last-check timestamp.
+- Live Compose migration is at `0008_source_governance`; `alembic check` reports no model drift.
+- Source verification is reviewer-controlled and audited.
+- Unverified or rejected sources cannot generate district drafts or publish numeric claims.
+- Added a weekly Celery Beat source health-check task with bounded public-URL validation.
+- Existing source lifecycle, claim, and review tests were updated for explicit source verification.
+
+P1.2 grounded RAG chat:
+
+- Added public `POST /api/v1/intelligence/chat` retrieval from published observations and published district content.
+- Retrieval includes only citations whose source is verified.
+- District-code filtering and district-name matching are supported.
+- The endpoint refuses when no verified evidence is available.
+- Configured chat-completions providers are validated server-side against supplied citation IDs.
+- The React chat now calls the grounded endpoint and renders source/page/sheet/cell citations.
+- Offline prototype responses are explicitly labeled and never presented as verified evidence.
+
+P1.3 bulk imports and conflict resolution:
+
+- Added `POST /api/v1/intelligence/claims/bulk` with a 500-row maximum.
+- Bulk submission uses the same source, unit, evidence, and role validation as single claim creation.
+- Duplicate rows within one bulk submission are rejected transactionally.
+- Existing pending or published claims in the same district, attribute, and year are marked with conflict ambiguity.
+- The admin numeric-data workspace exposes a JSON bulk-import form and incoming/existing conflict summaries.
+
+P0.3 prototype/published data separation:
+
+- Added a pure merge boundary that keeps bundled district records separate from published observations.
+- Backend publication refreshes only published attributes and no longer mutates the bundled data array.
+- Browser-session district edits cannot overwrite fields marked as published.
+- District profiles identify mixed and prototype-only data, and newly added merge tests cover English/Bangla matching and withdrawn observations.
+
+P0.2 live migration validation completed:
+
+- `alembic heads`: `0007_review_lifecycle` is the single head.
+- The live Compose PostGIS database reports migration `0007_review_lifecycle`.
+- PostGIS 3.5.2 on PostgreSQL 16 is installed and operational.
+- `alembic check` reports no model drift.
+- The migration chain is also covered in GitHub Actions using a fresh `postgis/postgis:16-3.5` database, with upgrade, downgrade-to-base, reupgrade, `alembic check`, backend tests, frontend tests, lint, build, and source validation.
+
 Run from `bd-geointel 2/bd-geointel`:
 
 - Current lifecycle validation: backend `pytest backend/tests -q` — 49 passed; frontend `npm test -- --run` — 19 files and 123 tests passed; `npm run build`, `npm run lint`, backend `compileall`, `git diff --check`, and `alembic heads` passed. Alembic reports `0007_review_lifecycle` as head.

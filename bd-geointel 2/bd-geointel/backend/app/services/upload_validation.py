@@ -46,8 +46,6 @@ def _validate_csv(file_obj: BinaryIO) -> None:
     file_obj.seek(0)
     content = file_obj.read()
     file_obj.seek(0)
-    if b"\x00" in content:
-        raise ValueError("CSV contains binary data.")
     text = None
     for encoding in ("utf-8-sig", "utf-16"):
         try:
@@ -57,6 +55,8 @@ def _validate_csv(file_obj: BinaryIO) -> None:
             continue
     if text is None:
         raise ValueError("CSV must use UTF-8 or UTF-16 text encoding.")
+    if "\x00" in text:
+        raise ValueError("CSV contains binary data.")
     try:
         rows = csv.reader(io.StringIO(text, newline=""))
         first_row = next((row for row in rows if any(cell.strip() for cell in row)), None)

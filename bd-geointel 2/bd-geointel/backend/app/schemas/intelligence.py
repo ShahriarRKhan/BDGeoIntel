@@ -83,12 +83,31 @@ class ExtractionJobRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    status: Literal["queued", "processing", "completed", "failed"]
+    status: Literal["queued", "processing", "completed", "failed", "cancelled"]
     attempts: int
     started_at: datetime | None
     completed_at: datetime | None
     error_message: str | None
     created_at: datetime
+
+
+class DocumentProcessingJobRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    operation: Literal["ocr", "summarize"]
+    status: Literal["queued", "processing", "completed", "failed"]
+    page_count: int
+    estimated_credits: int
+    remaining_credits_at_start: int | None
+    output_filename: str | None
+    result_text: str | None
+    result_json: dict[str, Any]
+    cleanup_warning: str | None
+    error_message: str | None
+    created_at: datetime
+    started_at: datetime | None
+    completed_at: datetime | None
 
 
 class UploadedFileRead(BaseModel):
@@ -99,7 +118,7 @@ class UploadedFileRead(BaseModel):
     media_type: str
     size_bytes: int
     sha256: str
-    status: Literal["uploaded", "queued", "processing", "review", "failed"]
+    status: Literal["uploaded", "queued", "processing", "review", "failed", "cancelled"]
     created_at: datetime
     jobs: list[ExtractionJobRead] = Field(default_factory=list)
 
@@ -108,7 +127,9 @@ class UploadBatchRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    status: Literal["uploaded", "processing", "review", "approved", "rejected", "failed"]
+    status: Literal[
+        "uploaded", "processing", "review", "approved", "rejected", "failed", "cancelled"
+    ]
     created_at: datetime
     completed_at: datetime | None
     files: list[UploadedFileRead] = Field(default_factory=list)
@@ -160,6 +181,22 @@ class DistrictClaimCreate(BaseModel):
             elif not self.source_url:
                 raise ValueError("Provide a source URL or select an indexed uploaded document.")
         return self
+
+
+class BulkDistrictClaimsCreate(BaseModel):
+    claims: list[DistrictClaimCreate] = Field(min_length=1, max_length=500)
+
+
+class BulkDistrictClaimConflict(BaseModel):
+    existing_claim_id: str
+    existing_value: Any
+    incoming_value: Any
+    period_year: int
+
+
+class BulkDistrictClaimsRead(BaseModel):
+    created: list[ClaimRead] = Field(default_factory=list)
+    conflicts: list[BulkDistrictClaimConflict] = Field(default_factory=list)
 
 
 class ClaimEvidenceCreate(BaseModel):
@@ -270,6 +307,40 @@ class ObservationCitationRead(BaseModel):
     cell_coordinate: str | None
 
 
+class RagCitationRead(BaseModel):
+    citation_id: str
+    record_type: Literal["observation", "district_content"]
+    district_code: str
+    district_name: str
+    text: str
+    quote: str
+    source_id: str
+    source_title: str
+    source_url: str | None
+    page_number: int | None
+    sheet_name: str | None
+    cell_coordinate: str | None
+
+
+class RagChatCreate(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    district_code: str | None = Field(default=None, max_length=8)
+
+    @model_validator(mode="after")
+    def require_question_text(self):
+        if not self.question.strip():
+            raise ValueError("Question cannot be blank.")
+        return self
+
+
+class RagChatRead(BaseModel):
+    answer: str
+    citations: list[RagCitationRead]
+    district_ids: list[str]
+    confidence: Literal["none", "grounded"]
+    refused: bool
+
+
 class AuditLogRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -305,8 +376,26 @@ class SourceRead(BaseModel):
     source_tier: Literal["primary", "secondary", "unspecified"]
     verification_status: Literal["unverified", "verified", "rejected"]
     license_name: str | None
+    health_status: Literal["unknown", "healthy", "degraded", "broken"]
+    http_status: int | None
+    last_checked_at: datetime | None
+    verified_by_id: UUID | None
+    verified_at: datetime | None
+    verification_notes: str | None
     accessed_at: datetime | None
     created_at: datetime
+
+
+class SourceVerificationCreate(BaseModel):
+    action: Literal["verified", "rejected"]
+    notes: str | None = Field(default=None, max_length=4000)
+    license_name: str | None = Field(default=None, max_length=256)
+
+    @model_validator(mode="after")
+    def require_rejection_notes(self):
+        if self.action == "rejected" and not (self.notes or "").strip():
+            raise ValueError("A rejection reason is required.")
+        return self
 
 
 class DistrictContentDraftCreate(BaseModel):

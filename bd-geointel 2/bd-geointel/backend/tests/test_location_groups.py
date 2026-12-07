@@ -190,6 +190,14 @@ def test_district_observation_claim_review_and_publish(client: TestClient):
     )
     assert created.status_code == 201
     claim_id = created.json()["id"]
+    source_id = created.json()["source_id"]
+
+    source_verification = client.post(
+        f"/api/v1/intelligence/sources/{source_id}/verification",
+        headers=auth(reviewer_token),
+        json={"action": "verified", "notes": "Publisher and census evidence checked."},
+    )
+    assert source_verification.status_code == 200
 
     rejected_publish = client.post(
         f"/api/v1/intelligence/claims/{claim_id}/review",
@@ -997,6 +1005,21 @@ def test_super_admin_role_remains_and_roleless_account_defaults_to_viewer(
     )
     assert demote.status_code == 200
     assert demote.json()["roles"] == ["Viewer"]
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+    try:
+        audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "user.roles_assigned",
+                AuditLog.target_id == UUID(super_admin_id),
+            ).order_by(AuditLog.created_at.desc())
+        )
+        assert audit is not None
+        assert audit.details["previous_roles"] == ["Super Admin", "Viewer"]
+        assert audit.details["roles"] == ["Viewer"]
+    finally:
+        db_generator.close()
 
 
 def test_upload_accepts_the_maximum_ten_files_in_a_batch(

@@ -43,12 +43,23 @@ export function listPublishedObservations() {
   return request('/intelligence/observations');
 }
 
+export function askGroundedDistrictQuestion(payload) {
+  return request('/intelligence/chat', null, {
+    method: 'POST',
+    body: payload
+  });
+}
+
 export function createDistrictAttribute(token, payload) {
   return request('/intelligence/attributes', token, { method: 'POST', body: payload });
 }
 
 export function createDistrictClaim(token, payload) {
   return request('/intelligence/claims', token, { method: 'POST', body: payload });
+}
+
+export function createBulkDistrictClaims(token, payload) {
+  return request('/intelligence/claims/bulk', token, { method: 'POST', body: payload });
 }
 
 export function listDistrictClaims(token, statusFilter = '') {
@@ -84,6 +95,13 @@ export function createUrlSource(token, payload) {
 
 export function createUploadedFileSource(token, fileId, payload) {
   return request(`/intelligence/sources/files/${encodeURIComponent(fileId)}`, token, {
+    method: 'POST',
+    body: payload
+  });
+}
+
+export function verifyIntelligenceSource(token, sourceId, payload) {
+  return request(`/intelligence/sources/${encodeURIComponent(sourceId)}/verification`, token, {
     method: 'POST',
     body: payload
   });

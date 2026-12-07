@@ -1,0 +1,24 @@
+{
+  "dependencies": {
+    "@ilovepdf/ilovepdf-nodejs": "^0.3.1",
+    "@supabase/supabase-js": "^2.119.2",
+    "dotenv": "^18.0.10"
+  },
+  "name": "geointv3",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShahriarRKhan/BDGeoIntel.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ShahriarRKhan/BDGeoIntel/issues"
+  },
+  "homepage": "https://github.com/ShahriarRKhan/BDGeoIntel#readme"
+}

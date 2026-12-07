@@ -25,5 +25,9 @@ celery_app.conf.update(
             "task": "app.tasks.purge_expired_location_groups",
             "schedule": 60.0,
         },
+        "check-source-freshness": {
+            "task": "app.tasks.check_source_freshness",
+            "schedule": 7 * 24 * 60 * 60.0,
+        },
     },
 )
