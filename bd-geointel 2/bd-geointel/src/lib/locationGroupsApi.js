@@ -208,7 +208,10 @@ export function subscribeLocationGroup(token, groupId, onGroup, onStatus = () =>
     return () => {};
   }
 
-  const socketUrl = new URL(API_BASE_URL);
+  const socketUrl = new URL(
+    API_BASE_URL,
+    globalThis.location?.origin || 'http://127.0.0.1'
+  );
   socketUrl.protocol = socketUrl.protocol === 'https:' ? 'wss:' : 'ws:';
   socketUrl.pathname = `${socketUrl.pathname.replace(/\/+$/, '')}/location-groups/${encodeURIComponent(groupId)}/ws`;
 

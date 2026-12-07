@@ -4,22 +4,21 @@ This guide lists the environment variables used by the frontend and backend, and
 
 ## Render services
 
-Configure these as separate Render services:
+Configure these Render services:
 
-1. **Frontend Static Site** — use `bd-geointel 2/bd-geointel` as the root directory, `npm ci && npm run build` as the build command, and `dist` as the publish directory. `VITE_*` values must be present at build time.
-2. **API Web Service** — use the repository-root `Dockerfile` (leave Render's Root Directory blank and use `Dockerfile` as the Dockerfile path). The image runs migrations, seeds geography, and listens on Render's `PORT`.
-3. **Celery Background Worker** — use the same repository-root `Dockerfile` and backend environment group as the API. Set the worker start command to `celery -A app.worker.celery_app worker --beat --schedule /tmp/celerybeat-schedule --loglevel=info`.
-4. **PostgreSQL and Redis** — create managed Render resources and use their **internal** connection URLs for the API and worker.
+1. **API Web Service** — use the repository-root `Dockerfile` (leave Render's Root Directory blank and use `Dockerfile` as the Dockerfile path). The image builds the React UI, serves it at `/`, exposes the API at `/api/v1`, runs migrations, seeds geography, and listens on Render's `PORT`.
+2. **Celery Background Worker** — use the same repository-root `Dockerfile` and backend environment group as the API. Set the worker start command to `celery -A app.worker.celery_app worker --beat --schedule /tmp/celerybeat-schedule --loglevel=info`.
+3. **PostgreSQL and Redis** — create managed Render resources and use their **internal** connection URLs for the API and worker.
 
-The worker is needed for document extraction and scheduled background jobs. Use a shared R2 bucket for uploaded documents; local container storage is ephemeral and is not shared between the API and worker.
+The worker is needed for document extraction and scheduled background jobs. Use a shared R2 bucket for uploaded documents; local container storage is ephemeral and is not shared between the API and worker. The UI and API are served from the same web service and origin; a separate Static Site is not needed for this setup.
 
-## Frontend Static Site variables
+## Frontend build variables
 
-Set these on the **Static Site**. Vite embeds them into the browser bundle, so none of these values can be treated as server-side secrets.
+Set these on the **API Web Service**. Render makes service environment variables available as Docker build arguments; the root Dockerfile passes `VITE_*` settings to Vite. Vite embeds these values into the browser bundle, so none of them can be treated as server-side secrets.
 
 | Variable | Required? | Value / purpose |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | Yes | Public API URL ending in `/api/v1`, for example `https://YOUR-API.onrender.com/api/v1`. |
+| `VITE_API_BASE_URL` | No | Defaults to `/api/v1` for the combined UI/API service. Keep it `/api/v1` so the browser uses the same Render origin. |
 | `VITE_GOOGLE_MAPS_API_KEY` | Yes for the Google Maps view | Google Maps browser key. Restrict it by your deployed site referrer and required Maps APIs. |
 | `VITE_GOOGLE_MAPS_MAP_ID` | Yes for production Google Maps | JavaScript Map ID from Google Cloud; the development demo ID is not a production value. |
 | `VITE_SUPABASE_URL` | Optional | Set with the public Supabase key below to use Supabase Auth. Leave both blank to use the built-in backend login. |
@@ -27,7 +26,7 @@ Set these on the **Static Site**. Vite embeds them into the browser bundle, so n
 | `VITE_TILE_URL` | Optional | Custom basemap tile URL template. If omitted, the app uses its configured default. |
 | `VITE_TILE_ATTRIBUTION` | Optional | Attribution for the custom basemap tiles. |
 
-Set the frontend variables in Render's build environment and trigger a new deploy after changing them.
+Set or update these variables on the Render web service and trigger a new deploy after changing them; Vite reads them during the Docker image build.
 
 ## API and worker variables
 
@@ -41,7 +40,7 @@ Use the application's setting names below on both the **API** and **Worker** ser
 | `DATABASE_URL` | Yes | Internal Render PostgreSQL URL. Use the `postgresql+psycopg://` scheme because this project installs Psycopg 3. URL-encode special characters in the username or password. |
 | `REDIS_URL` | Yes | Internal Render Redis URL. Used by Celery and realtime location-group features. |
 | `JWT_SECRET` | Yes | A unique, random secret of at least 32 characters. Do not reuse the development value. |
-| `CORS_ORIGINS` | Yes on API | JSON array of exact frontend origins, with no path or trailing slash, e.g. `["https://YOUR-SITE.onrender.com"]`. Add each custom domain as a separate origin. |
+| `CORS_ORIGINS` | Only for a separate frontend origin | JSON array of exact frontend origins, with no path or trailing slash. The combined UI/API service uses one origin and does not require cross-origin access. |
 | `ADMIN_TEST_MODE` | Yes | Set to `false`; the temporary admin test endpoint must not be enabled in production. |
 | `INITIAL_SUPER_ADMIN_EMAILS` | Strongly recommended | Comma-separated exact email address(es) to receive the initial Super Admin role. Set before those accounts first sign in. |
 | `STORAGE_BACKEND` | Yes | Set to `r2` for durable uploads shared by the API and worker. Configure all R2 variables below. |
@@ -100,7 +99,7 @@ Do not copy the Compose-only prefix blindly into Render. The backend reads these
 ## Deployment checks before first launch
 
 - The migrations create the PostGIS extension and use spatial types. Confirm the selected PostgreSQL service supports PostGIS.
-- For the API Docker service, keep Render's Root Directory blank so the repository-root Docker build context can access both backend files and the geography seed. Use `Dockerfile` as the Dockerfile path. The root Dockerfile includes the seed, runs migrations and seeding, and uses Render's `PORT`.
+- For the API Docker service, keep Render's Root Directory blank so the repository-root Docker build context can access the frontend, backend, and geography seed. Use `Dockerfile` as the Dockerfile path. The root Dockerfile builds and serves the UI, includes the seed, runs migrations and seeding, and uses Render's `PORT`.
 - For the Celery worker, use the same root Dockerfile but set the worker start command shown above; do not run the API's default command for the worker service.
 - If using Supabase Auth, configure the Supabase Site URL and redirect allow-list for the deployed frontend origin. Keep the API's `CORS_ORIGINS` in sync.
 - Keep secrets in Render's environment settings, not in this file, a frontend `VITE_*` variable, or a committed `.env`. Rotate any credential that has been exposed.
